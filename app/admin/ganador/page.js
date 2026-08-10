@@ -1,0 +1,300 @@
+"use client";
+
+import { useState, useEffect } from "react";
+import { useRouter } from "next/navigation";
+import Link from "next/link";
+import { supabase } from "@/lib/supabase";
+
+export default function ModuloGanador() {
+  const router = useRouter();
+  const [autorizado, setAutorizado] = useState(false);
+  const [rifas, setRifas] = useState([]);
+  const [rifaActiva, setRifaActiva] = useState("");
+  const [numero, setNumero] = useState("");
+  const [resultado, setResultado] = useState(null);
+  const [verTelefono, setVerTelefono] = useState(false);
+  const [cargando, setCargando] = useState(false);
+  const [aviso, setAviso] = useState("");
+
+  useEffect(() => {
+    supabase.auth.getSession().then(({ data }) => {
+      if (!data.session) router.push("/admin");
+      else {
+        setAutorizado(true);
+        cargar();
+      }
+    });
+  }, [router]);
+
+  async function cargar() {
+    const { data } = await supabase
+      .from("rifas")
+      .select("*")
+      .order("creada_en", { ascending: false });
+
+    setRifas(data || []);
+    if (data && data.length > 0) setRifaActiva(data[0].id);
+  }
+
+  async function buscar() {
+    if (numero === "") {
+      setAviso("Escribe el numero ganador.");
+      return;
+    }
+
+    setCargando(true);
+    setAviso("");
+    setResultado(null);
+    setVerTelefono(false);
+
+    const { data } = await supabase
+      .from("boletos")
+      .select("numero, estado, clientes(id, nombre, apellidos, estado, telefono)")
+      .eq("rifa_id", rifaActiva)
+      .eq("numero", Number(numero))
+      .maybeSingle();
+
+    setCargando(false);
+
+    if (!data) {
+      setAviso("Ese numero no existe en esta rifa.");
+      return;
+    }
+
+    if (!data.clientes) {
+      setAviso("Ese boleto no fue vendido.");
+      return;
+    }
+
+    setResultado(data);
+  }
+
+  async function registrarGanador() {
+    if (!confirm("Registrar este ganador y finalizar la rifa?")) return;
+
+    setCargando(true);
+
+    const { error } = await supabase
+      .from("rifas")
+      .update({
+        boleto_ganador: Number(numero),
+        cliente_ganador_id: resultado.clientes.id,
+        finalizada: true,
+        activa: false,
+      })
+      .eq("id", rifaActiva);
+
+    setCargando(false);
+
+    if (error) {
+      setAviso("No se pudo registrar: " + error.message);
+      return;
+    }
+
+    setAviso("Ganador registrado. La rifa quedo finalizada.");
+    cargar();
+  }
+
+  async function borrarRifa(id, titulo) {
+    if (!confirm(`Eliminar "${titulo}" y todos sus boletos? Esto no se puede deshacer.`)) return;
+
+    const { error } = await supabase.from("rifas").delete().eq("id", id);
+
+    if (error) {
+      setAviso("No se pudo eliminar: " + error.message);
+      return;
+    }
+
+    setAviso("Rifa eliminada.");
+    setResultado(null);
+    cargar();
+  }
+
+  function enmascarar(texto) {
+    if (!texto) return "";
+    return texto
+      .split(" ")
+      .map((p) => p.charAt(0).toUpperCase() + "***")
+      .join(" ");
+  }
+
+  function ocultarTelefono(tel) {
+    if (!tel) return "";
+    return "***-***-" + tel.slice(-4);
+  }
+
+  if (!autorizado) {
+    return <div className="p-6 text-mezquite">Verificando...</div>;
+  }
+
+  const rifa = rifas.find((r) => r.id === rifaActiva);
+  const finalizadas = rifas.filter((r) => r.finalizada);
+
+  return (
+    <main className="min-h-screen pb-12">
+      <header className="bg-mezquite px-4 py-4">
+        <h1
+          className="text-xl text-oro"
+          style={{ fontFamily: "var(--font-rye)" }}
+        >
+          MODULO DEL GANADOR
+        </h1>
+        <Link href="/admin/panel" className="mt-1 block text-xs text-pergamino/60">
+          Volver al panel
+        </Link>
+      </header>
+
+      <section className="px-4 pt-5">
+        <div className="rounded-2xl bg-white p-4">
+          <label className="block text-sm font-semibold text-mezquite">
+            Rifa
+          </label>
+          <select
+            value={rifaActiva}
+            onChange={(e) => {
+              setRifaActiva(e.target.value);
+              setResultado(null);
+              setAviso("");
+            }}
+            className="mb-3 mt-1 w-full rounded-xl border border-cuero/30 px-4 py-3 text-mezquite outline-none focus:border-cuero"
+          >
+            {rifas.map((r) => (
+              <option key={r.id} value={r.id}>
+                {r.titulo} {r.finalizada ? "(finalizada)" : ""}
+              </option>
+            ))}
+          </select>
+
+          {rifa?.finalizada && (
+            <p className="mb-3 rounded-lg bg-pagado/15 px-3 py-2 text-sm text-pagado">
+              Ganador registrado: boleto {rifa.boleto_ganador}
+            </p>
+          )}
+
+          <label className="block text-sm font-semibold text-mezquite">
+            Numero ganador
+          </label>
+          <div className="mt-1 flex gap-2">
+            <input
+              type="number"
+              value={numero}
+              onChange={(e) => setNumero(e.target.value)}
+              placeholder="Ej. 345"
+              className="flex-1 rounded-xl border border-cuero/30 px-4 py-3 text-mezquite outline-none focus:border-cuero"
+            />
+            <button
+              onClick={buscar}
+              disabled={cargando}
+              className="rounded-xl bg-cuero px-5 font-bold text-white disabled:opacity-50"
+            >
+              {cargando ? "..." : "Buscar"}
+            </button>
+          </div>
+
+          {aviso && (
+            <p className="mt-3 rounded-lg bg-oro/20 px-3 py-2 text-sm text-mezquite">
+              {aviso}
+            </p>
+          )}
+        </div>
+      </section>
+
+      {resultado && (
+        <section className="px-4 pt-5">
+          <div className="rounded-2xl bg-white p-5">
+            <p className="text-center text-xs text-mezquite/60">
+              Boleto ganador
+            </p>
+            <p className="text-center text-4xl font-bold text-oro">
+              {resultado.numero}
+            </p>
+
+            <div className="mt-4 space-y-2 border-t border-pergamino pt-4">
+              <div>
+                <p className="text-xs text-mezquite/60">Nombre completo</p>
+                <p className="font-bold text-mezquite">
+                  {resultado.clientes.nombre} {resultado.clientes.apellidos}
+                </p>
+              </div>
+
+              <div>
+                <p className="text-xs text-mezquite/60">Estado</p>
+                <p className="text-mezquite">{resultado.clientes.estado}</p>
+              </div>
+
+              <div>
+                <p className="text-xs text-mezquite/60">Telefono</p>
+                <div className="flex items-center gap-3">
+                  <p className="font-mono text-mezquite">
+                    {verTelefono
+                      ? resultado.clientes.telefono
+                      : ocultarTelefono(resultado.clientes.telefono)}
+                  </p>
+                  <button
+                    onClick={() => setVerTelefono(!verTelefono)}
+                    className="rounded-lg border border-cuero px-3 py-1 text-xs font-bold text-cuero"
+                  >
+                    {verTelefono ? "Ocultar" : "Mostrar"}
+                  </button>
+                </div>
+              </div>
+
+              <div>
+                <p className="text-xs text-mezquite/60">Estado del boleto</p>
+                <p
+                  className={`font-bold ${
+                    resultado.estado === "pagado" ? "text-pagado" : "text-apartado"
+                  }`}
+                >
+                  {resultado.estado === "pagado" ? "Pagado" : "Apartado (sin pagar)"}
+                </p>
+              </div>
+            </div>
+
+            <div className="mt-4 rounded-xl bg-pergamino/60 p-3">
+              <p className="text-xs text-mezquite/60">Se mostrara al publico:</p>
+              <p className="mt-1 font-bold text-mezquite">
+                {enmascarar(resultado.clientes.nombre)}{" "}
+                {enmascarar(resultado.clientes.apellidos)} · Boleto{" "}
+                {resultado.numero}
+              </p>
+            </div>
+
+            {!rifa?.finalizada && (
+              <button
+                onClick={registrarGanador}
+                disabled={cargando}
+                className="mt-4 w-full rounded-xl bg-pagado py-4 font-bold text-white disabled:opacity-50"
+              >
+                REGISTRAR GANADOR Y FINALIZAR
+              </button>
+            )}
+          </div>
+        </section>
+      )}
+
+      {finalizadas.length > 0 && (
+        <section className="px-4 pt-6">
+          <h2 className="mb-3 text-lg font-bold text-mezquite">
+            Rifas finalizadas
+          </h2>
+
+          {finalizadas.map((r) => (
+            <div key={r.id} className="mb-3 rounded-2xl bg-white p-4">
+              <p className="font-bold text-mezquite">{r.titulo}</p>
+              <p className="text-sm text-mezquite/60">
+                Boleto ganador: {r.boleto_ganador ?? "sin registrar"}
+              </p>
+              <button
+                onClick={() => borrarRifa(r.id, r.titulo)}
+                className="mt-3 w-full rounded-xl border border-oxido py-2 text-sm font-bold text-oxido"
+              >
+                Eliminar rifa del historial
+              </button>
+            </div>
+          ))}
+        </section>
+      )}
+    </main>
+  );
+}

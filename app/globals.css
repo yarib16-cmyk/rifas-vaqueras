@@ -1,0 +1,20 @@
+@import "tailwindcss";
+
+@theme {
+  --color-cuero: #8B5E3C;
+  --color-cuero-claro: #A87B58;
+  --color-mezquite: #3E2A1B;
+  --color-oro: #C9A227;
+  --color-pergamino: #F3E9D8;
+  --color-oxido: #A63D2F;
+
+  --color-disponible: #E5E7EB;
+  --color-apartado: #F97316;
+  --color-pagado: #16A34A;
+}
+
+body {
+  background-color: var(--color-pergamino);
+  color: var(--color-mezquite);
+  -webkit-tap-highlight-color: transparent;
+}

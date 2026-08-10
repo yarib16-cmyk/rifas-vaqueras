@@ -1,0 +1,253 @@
+"use client";
+
+import { useState } from "react";
+import { useRouter } from "next/navigation";
+import { supabase } from "@/lib/supabase";
+import { ESTADOS_MEXICO } from "@/lib/estados";
+
+export default function ModalCompra({
+  abierto,
+  cerrar,
+  seleccionados,
+  total,
+  rifaId,
+  digitos,
+  alConfirmar,
+}) {
+  const [paso, setPaso] = useState("telefono");
+  const [telefono, setTelefono] = useState("");
+  const [nombre, setNombre] = useState("");
+  const [apellidos, setApellidos] = useState("");
+  const [estado, setEstado] = useState("");
+  const [clienteId, setClienteId] = useState(null);
+  const [cargando, setCargando] = useState(false);
+  const [aviso, setAviso] = useState("");
+  const router = useRouter();
+
+  if (!abierto) return null;
+
+  function reiniciar() {
+    setPaso("telefono");
+    setTelefono("");
+    setNombre("");
+    setApellidos("");
+    setEstado("");
+    setClienteId(null);
+    setAviso("");
+  }
+
+  async function buscarCliente() {
+    const limpio = telefono.replace(/\D/g, "");
+
+    if (limpio.length !== 10) {
+      setAviso("Escribe los 10 digitos de tu WhatsApp.");
+      return;
+    }
+
+    setCargando(true);
+    setAviso("");
+
+    const { data } = await supabase
+      .from("clientes")
+      .select("*")
+      .eq("telefono", limpio)
+      .maybeSingle();
+
+    if (data) {
+      setClienteId(data.id);
+      setNombre(data.nombre);
+      setApellidos(data.apellidos);
+      setEstado(data.estado);
+      setAviso("Ya te tenemos registrado.");
+    }
+
+    setTelefono(limpio);
+    setPaso("datos");
+    setCargando(false);
+  }
+
+  async function confirmar() {
+    if (!nombre.trim() || !apellidos.trim() || !estado) {
+      setAviso("Completa todos los campos.");
+      return;
+    }
+
+    setCargando(true);
+    setAviso("");
+
+    let id = clienteId;
+
+    if (!id) {
+      const { data, error } = await supabase
+        .from("clientes")
+        .insert({
+          telefono,
+          nombre: nombre.trim(),
+          apellidos: apellidos.trim(),
+          estado,
+        })
+        .select()
+        .single();
+
+      if (error) {
+        setAviso("No se pudo registrar. Intenta de nuevo.");
+        setCargando(false);
+        return;
+      }
+
+      id = data.id;
+    }
+
+    const grupo = crypto.randomUUID();
+
+    const { error: errorBoletos } = await supabase
+      .from("boletos")
+      .update({
+        estado: "apartado",
+        cliente_id: id,
+        grupo_compra: grupo,
+        apartado_en: new Date().toISOString(),
+      })
+      .eq("rifa_id", rifaId)
+      .in("numero", seleccionados)
+      .eq("estado", "disponible");
+
+    setCargando(false);
+
+    if (errorBoletos) {
+      setAviso("Algunos boletos ya no estan disponibles.");
+      return;
+    }
+
+    setPaso("exito");
+
+    setTimeout(() => {
+      router.push(`/mis-boletos?tel=${telefono}`);
+    }, 1500);
+  }
+
+  function cerrarTodo() {
+    reiniciar();
+    cerrar();
+  }
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-end bg-black/60">
+      <div className="max-h-[90vh] w-full overflow-y-auto rounded-t-3xl bg-pergamino p-5">
+        <div className="mb-4 flex items-start justify-between">
+          <h3 className="text-xl font-bold text-mezquite">
+            {paso === "exito" ? "Boletos apartados" : "Apartar boletos"}
+          </h3>
+          <button
+            onClick={cerrarTodo}
+            className="rounded-full bg-mezquite/10 px-3 py-1 text-mezquite"
+          >
+            Cerrar
+          </button>
+        </div>
+
+        <div className="mb-4 rounded-xl bg-white p-3">
+          <p className="text-xs text-mezquite/60">Tus numeros</p>
+          <p className="mt-1 text-sm font-bold text-mezquite">
+            {seleccionados
+              .map((n) => String(n).padStart(digitos, "0"))
+              .join(" - ")}
+          </p>
+          <p className="mt-2 text-lg font-bold text-cuero">Total: ${total}</p>
+        </div>
+
+        {aviso && (
+          <p className="mb-3 rounded-lg bg-oro/20 px-3 py-2 text-sm text-mezquite">
+            {aviso}
+          </p>
+        )}
+
+        {paso === "telefono" && (
+          <div>
+            <label className="block text-sm font-semibold text-mezquite">
+              Tu numero de WhatsApp
+            </label>
+            <input
+              type="tel"
+              inputMode="numeric"
+              value={telefono}
+              onChange={(e) => setTelefono(e.target.value)}
+              placeholder="10 digitos"
+              className="mt-2 w-full rounded-xl border border-cuero/30 bg-white px-4 py-4 text-lg text-mezquite outline-none focus:border-cuero"
+            />
+            <button
+              onClick={buscarCliente}
+              disabled={cargando}
+              className="mt-4 w-full rounded-xl bg-cuero py-4 font-bold text-white disabled:opacity-50"
+            >
+              {cargando ? "Buscando..." : "CONTINUAR"}
+            </button>
+          </div>
+        )}
+
+        {paso === "datos" && (
+          <div className="space-y-3">
+            <div>
+              <label className="block text-sm font-semibold text-mezquite">
+                Nombre
+              </label>
+              <input
+                value={nombre}
+                onChange={(e) => setNombre(e.target.value)}
+                className="mt-1 w-full rounded-xl border border-cuero/30 bg-white px-4 py-3 text-mezquite outline-none focus:border-cuero"
+              />
+            </div>
+
+            <div>
+              <label className="block text-sm font-semibold text-mezquite">
+                Apellidos
+              </label>
+              <input
+                value={apellidos}
+                onChange={(e) => setApellidos(e.target.value)}
+                className="mt-1 w-full rounded-xl border border-cuero/30 bg-white px-4 py-3 text-mezquite outline-none focus:border-cuero"
+              />
+            </div>
+
+            <div>
+              <label className="block text-sm font-semibold text-mezquite">
+                Estado
+              </label>
+              <select
+                value={estado}
+                onChange={(e) => setEstado(e.target.value)}
+                className="mt-1 w-full rounded-xl border border-cuero/30 bg-white px-4 py-3 text-mezquite outline-none focus:border-cuero"
+              >
+                <option value="">Selecciona tu estado</option>
+                {ESTADOS_MEXICO.map((e) => (
+                  <option key={e} value={e}>
+                    {e}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <button
+              onClick={confirmar}
+              disabled={cargando}
+              className="w-full rounded-xl bg-oro py-4 font-bold text-mezquite disabled:opacity-50"
+            >
+              {cargando ? "Apartando..." : "APARTAR MIS BOLETOS"}
+            </button>
+          </div>
+        )}
+
+        {paso === "exito" && (
+          <div className="py-6 text-center">
+            <p className="text-lg font-bold text-pagado">
+              Listo, tus boletos quedaron apartados
+            </p>
+            <p className="mt-2 text-sm text-mezquite/70">
+              Te llevamos a tus boletos para pagar...
+            </p>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
