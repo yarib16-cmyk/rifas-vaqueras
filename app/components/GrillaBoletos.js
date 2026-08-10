@@ -9,14 +9,20 @@ const COLORES = {
   pagado: "bg-pagado text-white",
 };
 
-export default function GrillaBoletos({ boletos, precios, digitos, rifaId }) {
+export default function GrillaBoletos({
+  boletos,
+  precios,
+  digitos,
+  rifaId,
+  cerrada = false,
+}) {
   const [seleccionados, setSeleccionados] = useState([]);
   const [modalAbierto, setModalAbierto] = useState(false);
   const [girando, setGirando] = useState(false);
   const [avisoSuerte, setAvisoSuerte] = useState("");
 
   function alternar(numero, estado) {
-    if (estado !== "disponible") return;
+    if (cerrada || estado !== "disponible") return;
 
     setSeleccionados((prev) =>
       prev.includes(numero)
@@ -74,36 +80,38 @@ export default function GrillaBoletos({ boletos, precios, digitos, rifaId }) {
 
   return (
     <>
-      <div className="mb-5 rounded-2xl bg-mezquite p-4">
-        <p
-          className="text-center text-lg text-oro"
-          style={{ fontFamily: "var(--font-rye)" }}
-        >
-          MAQUINA DE LA SUERTE
-        </p>
-        <p className="mt-1 text-center text-xs text-pergamino/70">
-          Deja que la suerte elija por ti
-        </p>
-
-        <div className="mt-3 grid grid-cols-5 gap-2">
-          {[1, 2, 3, 4, 5].map((n) => (
-            <button
-              key={n}
-              onClick={() => tirarSuerte(n)}
-              disabled={girando}
-              className="rounded-xl bg-oro py-3 text-lg font-bold text-mezquite active:bg-cuero active:text-white disabled:opacity-50"
-            >
-              {n}
-            </button>
-          ))}
-        </div>
-
-        {avisoSuerte && (
-          <p className="mt-2 text-center text-xs text-pergamino">
-            {avisoSuerte}
+      {!cerrada && (
+        <div className="mb-5 rounded-2xl bg-mezquite p-4">
+          <p
+            className="text-center text-lg text-oro"
+            style={{ fontFamily: "var(--font-rye)" }}
+          >
+            MAQUINA DE LA SUERTE
           </p>
-        )}
-      </div>
+          <p className="mt-1 text-center text-xs text-pergamino/70">
+            Deja que la suerte elija por ti
+          </p>
+
+          <div className="mt-3 grid grid-cols-5 gap-2">
+            {[1, 2, 3, 4, 5].map((n) => (
+              <button
+                key={n}
+                onClick={() => tirarSuerte(n)}
+                disabled={girando}
+                className="rounded-xl bg-oro py-3 text-lg font-bold text-mezquite transition active:scale-95 active:bg-cuero active:text-white disabled:opacity-50"
+              >
+                {n}
+              </button>
+            ))}
+          </div>
+
+          {avisoSuerte && (
+            <p className="mt-2 text-center text-xs text-pergamino">
+              {avisoSuerte}
+            </p>
+          )}
+        </div>
+      )}
 
       <div className="mb-4 flex gap-4 text-xs">
         <span className="flex items-center gap-1">
@@ -128,12 +136,12 @@ export default function GrillaBoletos({ boletos, precios, digitos, rifaId }) {
             <button
               key={b.numero}
               onClick={() => alternar(b.numero, b.estado)}
-              disabled={b.estado !== "disponible"}
-              className={`rounded-lg py-3 text-center text-sm font-bold transition ${
+              disabled={cerrada || b.estado !== "disponible"}
+              className={`rounded-lg py-3 text-center text-sm font-bold transition active:scale-95 ${
                 activo
                   ? "bg-cuero text-white ring-2 ring-oro"
                   : COLORES[b.estado] ?? COLORES.disponible
-              }`}
+              } ${cerrada ? "opacity-70" : ""}`}
             >
               {String(b.numero).padStart(digitos, "0")}
             </button>
@@ -141,7 +149,7 @@ export default function GrillaBoletos({ boletos, precios, digitos, rifaId }) {
         })}
       </div>
 
-      {seleccionados.length > 0 && (
+      {!cerrada && seleccionados.length > 0 && (
         <div className="fixed inset-x-0 bottom-0 border-t-2 border-oro bg-mezquite px-4 py-3">
           <div className="mb-2 flex items-center justify-between text-pergamino">
             <span className="text-sm">
@@ -161,7 +169,7 @@ export default function GrillaBoletos({ boletos, precios, digitos, rifaId }) {
             <button
               onClick={() => setModalAbierto(true)}
               disabled={girando}
-              className="flex-1 rounded-xl bg-oro py-3 font-bold text-mezquite active:bg-cuero active:text-white disabled:opacity-50"
+              className="flex-1 rounded-xl bg-oro py-3 font-bold text-mezquite transition active:scale-95 active:bg-cuero active:text-white disabled:opacity-50"
             >
               COMPRAR
             </button>

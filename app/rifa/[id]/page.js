@@ -36,16 +36,46 @@ export default async function PaginaRifa({ params }) {
     .eq("rifa_id", id)
     .order("cantidad");
 
+  let ganador = null;
+  if (rifa.finalizada && rifa.cliente_ganador_id) {
+    const { data: g } = await supabase
+      .from("clientes")
+      .select("nombre, apellidos")
+      .eq("id", rifa.cliente_ganador_id)
+      .maybeSingle();
+
+    if (g) {
+      const ini = (t) =>
+        t.split(" ").map((p) => p.charAt(0).toUpperCase() + "***").join(" ");
+      ganador = `${ini(g.nombre)} ${ini(g.apellidos)}`;
+    }
+  }
+
   const digitos = String(rifa.numero_final).length;
+  const total = rifa.numero_final - rifa.numero_inicial + 1;
+  const vendidos = (boletos || []).filter(
+    (b) => b.estado !== "disponible"
+  ).length;
+  const porcentaje = total > 0 ? Math.round((vendidos / total) * 100) : 0;
+
+  const cerrada = rifa.finalizada || !rifa.activa;
 
   return (
     <main className="min-h-screen pb-32">
       <header className="bg-mezquite px-4 py-4">
-        <Link href="/" className="text-sm text-pergamino/70">
-          Volver
-        </Link>
+        <div className="flex items-center justify-between">
+          <Link href="/" className="text-sm text-pergamino/70">
+            Volver
+          </Link>
+          <Link
+            href="/mis-boletos"
+            className="rounded-full border border-oro px-3 py-1 text-xs font-bold text-oro"
+          >
+            Mis boletos
+          </Link>
+        </div>
         <h1
-          className="mt-1 text-2xl text-oro"
+          className="mt-2 text-2xl text-oro"
           style={{ fontFamily: "var(--font-rye)" }}
         >
           {rifa.titulo}
@@ -53,17 +83,30 @@ export default async function PaginaRifa({ params }) {
       </header>
 
       <section className="px-4 pt-4">
-        {rifa.foto_url ? (
-          <img
-            src={rifa.foto_url}
-            alt={rifa.premio}
-            className="h-48 w-full rounded-2xl object-cover"
-          />
-        ) : (
-          <div className="flex h-40 items-center justify-center rounded-2xl bg-cuero-claro">
-            <span className="text-sm text-white/80">Foto del premio</span>
-          </div>
-        )}
+        <div className="relative overflow-hidden rounded-2xl bg-cuero-claro">
+          {rifa.foto_url ? (
+            <img
+              src={rifa.foto_url}
+              alt={rifa.premio}
+              className={`aspect-square w-full object-cover ${
+                cerrada ? "opacity-70 grayscale-[35%]" : ""
+              }`}
+            />
+          ) : (
+            <div className="flex aspect-square items-center justify-center">
+              <span className="text-sm text-white/80">Sin foto</span>
+            </div>
+          )}
+
+          {rifa.finalizada && (
+            <span
+              className="sello-sorteada"
+              style={{ fontFamily: "var(--font-rye)" }}
+            >
+              SORTEADA
+            </span>
+          )}
+        </div>
 
         <h2 className="mt-3 text-lg font-bold text-mezquite">{rifa.premio}</h2>
         {rifa.descripcion && (
@@ -76,10 +119,52 @@ export default async function PaginaRifa({ params }) {
         )}
       </section>
 
-      {precios && precios.length > 0 && (
-        <section className="px-4 pt-6">
+      {rifa.finalizada && (
+        <section className="px-4 pt-5">
+          <div className="rounded-2xl bg-mezquite p-5 text-center">
+            <p className="text-xs uppercase tracking-widest text-pergamino/60">
+              Boleto ganador
+            </p>
+            <p
+              className="mt-1 text-5xl leading-none text-oro"
+              style={{ fontFamily: "var(--font-rye)" }}
+            >
+              {rifa.boleto_ganador ?? "—"}
+            </p>
+            {ganador && (
+              <p className="mt-3 font-bold text-pergamino">{ganador}</p>
+            )}
+          </div>
+        </section>
+      )}
+
+      {cerrada && !rifa.finalizada && (
+        <section className="px-4 pt-5">
+          <p className="rounded-2xl bg-oro/20 p-4 text-center text-sm font-semibold text-mezquite">
+            Esta rifa esta cerrada. Ya no se pueden apartar boletos.
+          </p>
+        </section>
+      )}
+
+      <section className="px-4 pt-5">
+        <div className="rounded-2xl bg-white p-4">
+          <div className="mb-1 flex justify-between text-xs font-semibold text-mezquite/70">
+            <span>{vendidos} de {total} boletos</span>
+            <span>{porcentaje}%</span>
+          </div>
+          <div className="h-2.5 w-full overflow-hidden rounded-full bg-disponible">
+            <div
+              className="h-full rounded-full bg-oro"
+              style={{ width: `${porcentaje}%` }}
+            />
+          </div>
+        </div>
+      </section>
+
+      {!cerrada && precios && precios.length > 0 && (
+        <section className="px-4 pt-5">
           <h3 className="mb-2 text-lg font-bold text-mezquite">Precios</h3>
-          <div className="overflow-hidden rounded-xl bg-white">
+          <div className="overflow-hidden rounded-2xl bg-white">
             {precios.map((p, i) => (
               <div
                 key={p.cantidad}
@@ -105,6 +190,7 @@ export default async function PaginaRifa({ params }) {
           precios={precios}
           digitos={digitos}
           rifaId={id}
+          cerrada={cerrada}
         />
       </section>
     </main>
