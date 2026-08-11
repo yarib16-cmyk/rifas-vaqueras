@@ -22,6 +22,11 @@ export default function PanelAdmin() {
   const [cargando, setCargando] = useState(true);
   const [procesando, setProcesando] = useState(null);
 
+  const [folioBusca, setFolioBusca] = useState("");
+  const [resultado, setResultado] = useState(null);
+  const [avisoBusca, setAvisoBusca] = useState("");
+  const [buscando, setBuscando] = useState(false);
+
   useEffect(() => {
     supabase.auth.getSession().then(({ data }) => {
       if (!data.session) {
@@ -36,13 +41,11 @@ export default function PanelAdmin() {
   async function cargarRifas() {
     const { data } = await supabase
       .from("rifas")
-      .select("id, titulo")
+      .select("id, titulo, folio")
       .order("creada_en", { ascending: false });
 
     setRifas(data || []);
-    if (data && data.length > 0) {
-      setRifaActiva(data[0].id);
-    }
+    if (data && data.length > 0) setRifaActiva(data[0].id);
     setCargando(false);
   }
 
@@ -56,7 +59,7 @@ export default function PanelAdmin() {
     const { data: bols } = await supabase
       .from("boletos")
       .select(
-        "numero, grupo_compra, comprobante_url, clientes(nombre, apellidos, estado, telefono)"
+        "numero, grupo_compra, folio_compra, comprobante_url, clientes(nombre, apellidos, estado, telefono)"
       )
       .eq("rifa_id", rifaId)
       .eq("estado", "apartado")
@@ -73,6 +76,7 @@ export default function PanelAdmin() {
       if (!porGrupo[b.grupo_compra]) {
         porGrupo[b.grupo_compra] = {
           id: b.grupo_compra,
+          folioPago: b.folio_compra,
           cliente: b.clientes,
           comprobante: b.comprobante_url,
           numeros: [],
@@ -92,6 +96,51 @@ export default function PanelAdmin() {
     setCargando(false);
   }
 
+  async function buscarFolio() {
+    const f = parseInt(folioBusca, 10);
+
+    if (!f) {
+      setAvisoBusca("Escribe un folio valido.");
+      return;
+    }
+
+    setBuscando(true);
+    setAvisoBusca("");
+    setResultado(null);
+
+    const { data: bols } = await supabase
+      .from("boletos")
+      .select(
+        "numero, estado, grupo_compra, folio_compra, comprobante_url, rifa_id, clientes(nombre, apellidos, estado, telefono), rifas(titulo, folio)"
+      )
+      .eq("folio_compra", f)
+      .order("numero");
+
+    setBuscando(false);
+
+    if (!bols || bols.length === 0) {
+      setAvisoBusca("No existe ninguna compra con ese folio.");
+      return;
+    }
+
+    const { data: precios } = await supabase
+      .from("precios_volumen")
+      .select("cantidad, precio_total")
+      .eq("rifa_id", bols[0].rifa_id);
+
+    setResultado({
+      id: bols[0].grupo_compra,
+      folioPago: f,
+      cliente: bols[0].clientes,
+      rifaTitulo: bols[0].rifas?.titulo ?? "Rifa",
+      rifaFolio: bols[0].rifas?.folio ?? null,
+      comprobante: bols[0].comprobante_url,
+      estado: bols[0].estado,
+      numeros: bols.map((b) => b.numero),
+      total: calcularTotal(bols.length, precios),
+    });
+  }
+
   async function confirmar(grupoId) {
     setProcesando(grupoId);
 
@@ -102,6 +151,7 @@ export default function PanelAdmin() {
 
     setProcesando(null);
     cargarPendientes(rifaActiva);
+    if (resultado && resultado.id === grupoId) buscarFolio();
   }
 
   async function liberar(grupoId) {
@@ -115,12 +165,15 @@ export default function PanelAdmin() {
         estado: "disponible",
         cliente_id: null,
         grupo_compra: null,
+        folio_compra: null,
         comprobante_url: null,
         apartado_en: null,
+        expira_en: null,
       })
       .eq("grupo_compra", grupoId);
 
     setProcesando(null);
+    setResultado(null);
     cargarPendientes(rifaActiva);
   }
 
@@ -129,11 +182,112 @@ export default function PanelAdmin() {
     router.push("/admin");
   }
 
+  function abrirComprobante(url) {
+    window.open(url, "_blank");
+  }
+
   if (!autorizado) {
     return <div className="p-6 text-mezquite">Verificando...</div>;
   }
 
   const conComprobante = pendientes.filter((p) => p.comprobante).length;
+
+  function TarjetaCompra({ p, mostrarEstado }) {
+    return (
+      <div className="mb-3 rounded-2xl bg-white p-4">
+        {p.comprobante ? (
+          <button
+            onClick={() => abrirComprobante(p.comprobante)}
+            className="mb-3 block w-full overflow-hidden rounded-xl"
+          >
+            <img
+              src={p.comprobante}
+              alt="Comprobante"
+              className="h-40 w-full object-cover"
+            />
+          </button>
+        ) : (
+          <div className="mb-3 rounded-xl bg-oro/20 p-3 text-center text-sm text-mezquite">
+            Sin comprobante todavia
+          </div>
+        )}
+
+        <div className="mb-2 flex items-start justify-between">
+          <div>
+            <p className="font-bold text-mezquite">
+              {p.cliente?.nombre} {p.cliente?.apellidos}
+            </p>
+            <p className="text-sm text-mezquite/60">{p.cliente?.estado}</p>
+            <p className="font-mono text-sm text-mezquite/60">
+              {p.cliente?.telefono}
+            </p>
+          </div>
+
+          {p.folioPago && (
+            <div className="text-right">
+              <p className="text-[10px] uppercase tracking-wide text-mezquite/40">
+                Folio
+              </p>
+              <p className="font-mono text-lg font-bold text-cuero">
+                {p.folioPago}
+              </p>
+            </div>
+          )}
+        </div>
+
+        {p.rifaTitulo && (
+          <p className="mb-2 text-sm text-mezquite/70">
+            {p.rifaFolio ? `No. ${String(p.rifaFolio).padStart(3, "0")} · ` : ""}
+            {p.rifaTitulo}
+          </p>
+        )}
+
+        <div className="flex flex-wrap gap-1">
+          {p.numeros.map((n) => (
+            <span
+              key={n}
+              className="rounded bg-apartado px-2 py-1 text-xs font-bold text-white"
+            >
+              {n}
+            </span>
+          ))}
+        </div>
+
+        {p.total !== null && (
+          <p className="mt-2 text-lg font-bold text-cuero">Total: ${p.total}</p>
+        )}
+
+        {mostrarEstado && (
+          <p
+            className={`mt-2 text-sm font-bold ${
+              p.estado === "pagado" ? "text-pagado" : "text-apartado"
+            }`}
+          >
+            {p.estado === "pagado" ? "Ya confirmado" : "Pendiente de pago"}
+          </p>
+        )}
+
+        {p.estado !== "pagado" && (
+          <div className="mt-3 flex gap-2">
+            <button
+              onClick={() => confirmar(p.id)}
+              disabled={procesando === p.id}
+              className="flex-1 rounded-xl bg-pagado py-3 text-sm font-bold text-white transition active:scale-95 disabled:opacity-50"
+            >
+              {procesando === p.id ? "..." : "CONFIRMAR PAGO"}
+            </button>
+            <button
+              onClick={() => liberar(p.id)}
+              disabled={procesando === p.id}
+              className="rounded-xl border border-oxido px-4 py-3 text-sm font-bold text-oxido transition active:scale-95 disabled:opacity-50"
+            >
+              Liberar
+            </button>
+          </div>
+        )}
+      </div>
+    );
+  }
 
   return (
     <main className="min-h-screen pb-12">
@@ -152,20 +306,78 @@ export default function PanelAdmin() {
             Salir
           </button>
         </div>
-        <div className="mt-2 flex gap-3">
+        <div className="mt-2 flex flex-wrap gap-3">
           <Link href="/admin/rifas" className="text-xs text-oro underline">
             Gestionar rifas
           </Link>
           <Link href="/admin/ganador" className="text-xs text-oro underline">
             Ganador
           </Link>
+          <Link href="/admin/boletos" className="text-xs text-oro underline">
+            Inspector
+          </Link>
+          <Link
+            href="/admin/configuracion"
+            className="text-xs text-oro underline"
+          >
+            Configuracion
+          </Link>
           <Link href="/" className="text-xs text-pergamino/60">
-            Ver sitio publico
+            Ver sitio
           </Link>
         </div>
       </header>
 
       <section className="px-4 pt-4">
+        <div className="rounded-2xl bg-white p-4">
+          <label className="block text-sm font-semibold text-mezquite">
+            Buscar por folio de pago
+          </label>
+          <div className="mt-2 flex gap-2">
+            <input
+              type="number"
+              value={folioBusca}
+              onChange={(e) => setFolioBusca(e.target.value)}
+              onKeyDown={(e) => e.key === "Enter" && buscarFolio()}
+              placeholder="Ej. 1042"
+              className="flex-1 rounded-xl border border-cuero/30 px-4 py-3 text-mezquite outline-none focus:border-cuero"
+            />
+            <button
+              onClick={buscarFolio}
+              disabled={buscando}
+              className="rounded-xl bg-cuero px-5 font-bold text-white transition active:scale-95 disabled:opacity-50"
+            >
+              {buscando ? "..." : "Buscar"}
+            </button>
+          </div>
+
+          {avisoBusca && (
+            <p className="mt-3 rounded-lg bg-oro/20 px-3 py-2 text-sm text-mezquite">
+              {avisoBusca}
+            </p>
+          )}
+        </div>
+      </section>
+
+      {resultado && (
+        <section className="px-4 pt-4">
+          <div className="mb-2 flex items-center justify-between">
+            <h2 className="text-lg font-bold text-mezquite">Resultado</h2>
+            <button
+              onClick={() => {
+                setResultado(null);
+                setFolioBusca("");
+              }}
+              className="text-xs text-mezquite/60 underline"
+            >
+              Limpiar
+            </button>
+          </div>
+          <TarjetaCompra p={resultado} mostrarEstado />
+        </section>
+      )}
+
+      <section className="px-4 pt-5">
         <label className="block text-sm font-semibold text-mezquite">
           Rifa
         </label>
@@ -176,6 +388,7 @@ export default function PanelAdmin() {
         >
           {rifas.map((r) => (
             <option key={r.id} value={r.id}>
+              {r.folio ? `No. ${String(r.folio).padStart(3, "0")} · ` : ""}
               {r.titulo}
             </option>
           ))}
@@ -203,66 +416,7 @@ export default function PanelAdmin() {
         )}
 
         {pendientes.map((p) => (
-          <div key={p.id} className="mb-3 rounded-2xl bg-white p-4">
-            {p.comprobante ? (
-              <a
-                href={p.comprobante}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="mb-3 block overflow-hidden rounded-xl"
-              >
-                <img
-                  src={p.comprobante}
-                  alt="Comprobante"
-                  className="h-40 w-full object-cover"
-                />
-              </a>
-            ) : (
-              <div className="mb-3 rounded-xl bg-oro/20 p-3 text-center text-sm text-mezquite">
-                Sin comprobante todavia
-              </div>
-            )}
-
-            <p className="font-bold text-mezquite">
-              {p.cliente?.nombre} {p.cliente?.apellidos}
-            </p>
-            <p className="text-sm text-mezquite/60">{p.cliente?.estado}</p>
-            <p className="text-sm text-mezquite/60">{p.cliente?.telefono}</p>
-
-            <div className="mt-2 flex flex-wrap gap-1">
-              {p.numeros.map((n) => (
-                <span
-                  key={n}
-                  className="rounded bg-apartado px-2 py-1 text-xs font-bold text-white"
-                >
-                  {n}
-                </span>
-              ))}
-            </div>
-
-            {p.total !== null && (
-              <p className="mt-2 text-lg font-bold text-cuero">
-                Total: {p.total}
-              </p>
-            )}
-
-            <div className="mt-3 flex gap-2">
-              <button
-                onClick={() => confirmar(p.id)}
-                disabled={procesando === p.id}
-                className="flex-1 rounded-xl bg-pagado py-3 text-sm font-bold text-white disabled:opacity-50"
-              >
-                {procesando === p.id ? "..." : "CONFIRMAR PAGO"}
-              </button>
-              <button
-                onClick={() => liberar(p.id)}
-                disabled={procesando === p.id}
-                className="rounded-xl border border-oxido px-4 py-3 text-sm font-bold text-oxido disabled:opacity-50"
-              >
-                Liberar
-              </button>
-            </div>
-          </div>
+          <TarjetaCompra key={p.id} p={p} />
         ))}
       </section>
     </main>

@@ -1,5 +1,6 @@
 import { supabase } from "@/lib/supabase";
 import Link from "next/link";
+
 export const dynamic = "force-dynamic";
 
 async function obtenerRifas() {
@@ -10,14 +11,14 @@ async function obtenerRifas() {
 
   if (!rifas) return [];
 
-  const conDatos = await Promise.all(
+  return await Promise.all(
     rifas.map(async (rifa) => {
-      const { data: precios } = await supabase
+      const { data: precio } = await supabase
         .from("precios_volumen")
         .select("precio_total")
         .eq("rifa_id", rifa.id)
         .eq("cantidad", 1)
-        .single();
+        .maybeSingle();
 
       const { count: vendidos } = await supabase
         .from("boletos")
@@ -26,9 +27,11 @@ async function obtenerRifas() {
         .in("estado", ["apartado", "pagado"]);
 
       const total = rifa.numero_final - rifa.numero_inicial + 1;
-      const porcentaje = total > 0 ? Math.round(((vendidos || 0) / total) * 100) : 0;
+      const vendidosNum = vendidos || 0;
+      const porcentaje = total > 0 ? Math.round((vendidosNum / total) * 100) : 0;
+      const restantes = total - vendidosNum;
 
-     let ganadorPublico = null;
+      let ganador = null;
       if (rifa.finalizada && rifa.cliente_ganador_id) {
         const { data: g } = await supabase
           .from("clientes")
@@ -38,94 +41,267 @@ async function obtenerRifas() {
 
         if (g) {
           const ini = (t) =>
-            t.split(" ").map((p) => p.charAt(0).toUpperCase() + "***").join(" ");
-          ganadorPublico = `${ini(g.nombre)} ${ini(g.apellidos)}`;
+            t
+              .split(" ")
+              .map((p) => p.charAt(0).toUpperCase() + "***")
+              .join(" ");
+          ganador = `${ini(g.nombre)} ${ini(g.apellidos)}`;
         }
       }
 
       return {
         ...rifa,
-        ganador_publico: ganadorPublico,
-        precio: precios?.precio_total ?? null,
-        vendidos: vendidos || 0,
+        precio: precio?.precio_total ?? null,
+        vendidos: vendidosNum,
         total,
         porcentaje,
+        restantes,
+        ganador,
       };
     })
   );
-
-  return conDatos;
 }
 
-function TarjetaRifa({ rifa }) {
+function diasRestantes(fecha) {
+  if (!fecha) return null;
+  const hoy = new Date();
+  hoy.setHours(0, 0, 0, 0);
+  const destino = new Date(fecha + "T00:00:00");
+  const dias = Math.round((destino - hoy) / 86400000);
+  return dias;
+}
+
+function fechaBonita(fecha) {
+  if (!fecha) return "";
+  const meses = [
+    "ene", "feb", "mar", "abr", "may", "jun",
+    "jul", "ago", "sep", "oct", "nov", "dic",
+  ];
+  const d = new Date(fecha + "T00:00:00");
+  return `${d.getDate()} ${meses[d.getMonth()]} ${d.getFullYear()}`;
+}
+
+function esNueva(creada) {
+  if (!creada) return false;
+  const dias = (Date.now() - new Date(creada).getTime()) / 86400000;
+  return dias <= 7;
+}
+
+function Folio({ folio }) {
+  if (!folio) return null;
   return (
-    <article className="mb-4 overflow-hidden rounded-2xl bg-white shadow-md">
+    <p className="text-center text-xs font-bold tracking-widest text-cuero">
+      RIFA No. {String(folio).padStart(3, "0")}
+    </p>
+  );
+}
+
+function Cinta({ texto, tono }) {
+  const fondo = tono === "urgente" ? "bg-oxido" : "bg-pagado";
+  return (
+    <span
+      className={`absolute right-0 top-4 z-10 px-4 py-1 text-xs font-bold tracking-wider text-white shadow-lg ${fondo}`}
+    >
+      {texto}
+    </span>
+  );
+}
+
+function Foto({ rifa, sorteada, cinta }) {
+  return (
+    <div className="relative aspect-square w-full bg-cuero-claro">
       {rifa.foto_url ? (
         <img
           src={rifa.foto_url}
           alt={rifa.premio}
-          className="h-40 w-full object-cover"
+          className={`h-full w-full object-cover ${
+            sorteada ? "opacity-70 grayscale-[35%]" : ""
+          }`}
         />
       ) : (
-        <div className="flex h-40 items-center justify-center bg-cuero-claro">
-          <span className="text-sm text-white/80">Foto del premio</span>
+        <div className="flex h-full items-center justify-center">
+          <span className="text-sm text-white/80">Sin foto</span>
         </div>
       )}
 
+      {cinta}
+
+      {sorteada && (
+        <span
+          className="sello-sorteada"
+          style={{ fontFamily: "var(--font-rye)" }}
+        >
+          SORTEADA
+        </span>
+      )}
+    </div>
+  );
+}
+
+function CardActiva({ rifa }) {
+  const dias = diasRestantes(rifa.fecha_sorteo);
+  const casiAgotada = rifa.porcentaje >= 80;
+  const nueva = !casiAgotada && esNueva(rifa.creada_en);
+
+  let cinta = null;
+  if (casiAgotada) cinta = <Cinta texto="ULTIMOS BOLETOS" tono="urgente" />;
+  else if (nueva) cinta = <Cinta texto="NUEVA" tono="fresco" />;
+
+  return (
+    <article className="boleto-card mb-5">
+      <Foto rifa={rifa} cinta={cinta} />
+
       <div className="p-4">
-        <h3 className="text-lg font-bold text-mezquite">{rifa.titulo}</h3>
-        <p className="mt-1 text-sm text-mezquite/70">{rifa.premio}</p>
+        <Folio folio={rifa.folio} />
+
+        <h3
+          className="mt-1 text-center text-xl leading-tight text-mezquite"
+          style={{ fontFamily: "var(--font-rye)" }}
+        >
+          {rifa.titulo}
+        </h3>
+        <p className="mt-1 text-center text-sm text-mezquite/60">
+          {rifa.premio}
+        </p>
 
         {rifa.precio !== null && (
-          <p className="mt-3 text-2xl font-bold text-cuero">
-            ${rifa.precio}
-            <span className="ml-1 text-sm font-normal text-mezquite/60">
-              por boleto
+          <p className="mt-3 text-center">
+            <span className="text-3xl font-bold text-cuero">
+              ${rifa.precio}
             </span>
+            <span className="ml-1 text-sm text-mezquite/60">por boleto</span>
           </p>
         )}
 
         <div className="mt-4">
-          <div className="mb-1 flex justify-between text-xs font-semibold text-mezquite/70">
-            <span>Vendidos</span>
-            <span>{rifa.porcentaje}%</span>
+          <div className="mb-1 flex items-baseline justify-between">
+            <span
+              className={`text-sm font-bold ${
+                casiAgotada ? "text-oxido" : "text-mezquite"
+              }`}
+            >
+              {rifa.restantes > 0
+                ? `Quedan ${rifa.restantes} boletos`
+                : "Agotada"}
+            </span>
+            <span className="text-xs font-semibold text-mezquite/60">
+              {rifa.porcentaje}%
+            </span>
           </div>
-          <div className="h-3 w-full overflow-hidden rounded-full bg-disponible">
+          <div className="h-2.5 w-full overflow-hidden rounded-full bg-disponible">
             <div
-              className="h-full rounded-full bg-oro"
+              className={`h-full rounded-full transition-all ${
+                casiAgotada ? "bg-oxido" : "bg-oro"
+              }`}
               style={{ width: `${rifa.porcentaje}%` }}
             />
           </div>
-          <p className="mt-1 text-xs text-mezquite/60">
-            {rifa.vendidos} de {rifa.total} boletos
-          </p>
         </div>
 
         {rifa.fecha_sorteo && (
-          <p className="mt-3 text-sm text-mezquite/70">
-            Sorteo: {rifa.fecha_sorteo}
-          </p>
-        )}
-        {rifa.finalizada && rifa.boleto_ganador !== null && (
-          <div className="mt-3 rounded-xl bg-oro/20 p-3 text-center">
-            <p className="text-xs text-mezquite/60">Boleto ganador</p>
-            <p className="text-2xl font-bold text-cuero">
-              {rifa.boleto_ganador}
-            </p>
-            {rifa.ganador_publico && (
-              <p className="mt-1 text-sm font-bold text-mezquite">
-                {rifa.ganador_publico}
+          <div className="mt-4 rounded-xl bg-pergamino/70 py-3 text-center">
+            {dias !== null && dias > 0 && (
+              <p className="text-base font-bold text-mezquite">
+                {dias === 1 ? "Falta 1 dia" : `Faltan ${dias} dias`}
               </p>
             )}
+            {dias === 0 && (
+              <p className="text-base font-bold text-oxido">Se sortea hoy</p>
+            )}
+            {dias !== null && dias < 0 && (
+              <p className="text-base font-bold text-mezquite/60">
+                Sorteo pendiente
+              </p>
+            )}
+            <p className="text-xs text-mezquite/60">
+              {fechaBonita(rifa.fecha_sorteo)}
+            </p>
           </div>
         )}
+      </div>
+
+      <div className="relative border-t-2 border-dashed border-pergamino px-4 py-4">
+        <span className="boleto-muesca boleto-muesca-izq" />
+        <span className="boleto-muesca boleto-muesca-der" />
 
         <Link
           href={`/rifa/${rifa.id}`}
-          className="mt-4 block w-full rounded-xl bg-cuero py-3 text-center font-bold text-white active:bg-mezquite"
+          className="block w-full rounded-xl bg-cuero py-4 text-center text-base font-bold tracking-wide text-white transition active:scale-95 active:bg-mezquite"
         >
           VER BOLETOS
         </Link>
+
+        <Link
+          href={`/mis-boletos?rifa=${rifa.id}`}
+          className="mt-2 block w-full rounded-xl border-2 border-cuero py-4 text-center text-base font-bold tracking-wide text-cuero transition active:scale-95 active:bg-cuero active:text-white"
+        >
+          SUBE TU PAGO
+        </Link>
+      </div>
+    </article>
+  );
+}
+
+function CardSorteada({ rifa }) {
+  return (
+    <article className="boleto-card mb-5">
+      <Foto rifa={rifa} sorteada />
+
+      <div className="p-4">
+        <Folio folio={rifa.folio} />
+
+        <h3
+          className="mt-1 text-center text-lg leading-tight text-mezquite"
+          style={{ fontFamily: "var(--font-rye)" }}
+        >
+          {rifa.titulo}
+        </h3>
+        <p className="mt-1 text-center text-sm text-mezquite/60">
+          {rifa.premio}
+        </p>
+      </div>
+
+      <div className="relative border-t-2 border-dashed border-pergamino bg-mezquite px-4 py-5 text-center">
+        <span className="boleto-muesca boleto-muesca-izq" />
+        <span className="boleto-muesca boleto-muesca-der" />
+
+        {rifa.sorteo_referencia && (
+          <p className="text-xs text-pergamino/60">{rifa.sorteo_referencia}</p>
+        )}
+        {rifa.fecha_resultado && (
+          <p className="text-xs text-pergamino/40">
+            {fechaBonita(rifa.fecha_resultado)}
+          </p>
+        )}
+
+        {rifa.numero_completo && (
+          <div className="mt-3">
+            <p className="text-[10px] uppercase tracking-widest text-pergamino/50">
+              Numero completo
+            </p>
+            <p className="font-mono text-lg font-bold tracking-widest text-pergamino">
+              {rifa.numero_completo}
+            </p>
+          </div>
+        )}
+
+        <div className="mt-3 border-t border-pergamino/20 pt-3">
+          <p className="text-xs uppercase tracking-widest text-pergamino/60">
+            Boleto ganador
+          </p>
+          <p
+            className="mt-1 text-5xl leading-none text-oro"
+            style={{ fontFamily: "var(--font-rye)" }}
+          >
+            {rifa.boleto_ganador ?? "—"}
+          </p>
+
+          {rifa.ganador && (
+            <p className="mt-3 text-base font-bold text-pergamino">
+              {rifa.ganador}
+            </p>
+          )}
+        </div>
       </div>
     </article>
   );
@@ -137,7 +313,7 @@ export default async function Home() {
   const pasadas = rifas.filter((r) => r.finalizada).slice(0, 10);
 
   return (
-    <main className="min-h-screen pb-10">
+    <main className="min-h-screen pb-12">
       <header className="bg-mezquite px-4 py-6 text-center">
         <h1
           className="text-3xl leading-tight text-oro"
@@ -150,25 +326,33 @@ export default async function Home() {
         </p>
       </header>
 
-      <section className="px-4 pt-5">
-        <h2 className="mb-3 text-xl font-bold text-mezquite">Rifas activas</h2>
+      <section className="px-4 pt-6">
+        <h2
+          className="mb-4 text-center text-xl text-cuero"
+          style={{ fontFamily: "var(--font-rye)" }}
+        >
+          RIFAS ACTIVAS
+        </h2>
 
         {activas.length === 0 ? (
-          <p className="rounded-xl bg-white p-4 text-sm text-mezquite/60">
-            No hay rifas activas por el momento.
+          <p className="rounded-xl bg-white p-5 text-center text-sm text-mezquite/60">
+            Pronto abrimos la siguiente rifa.
           </p>
         ) : (
-          activas.map((rifa) => <TarjetaRifa key={rifa.id} rifa={rifa} />)
+          activas.map((r) => <CardActiva key={r.id} rifa={r} />)
         )}
       </section>
 
       {pasadas.length > 0 && (
         <section className="px-4 pt-6">
-          <h2 className="mb-3 text-xl font-bold text-mezquite">
-            Rifas anteriores
+          <h2
+            className="mb-4 text-center text-xl text-cuero"
+            style={{ fontFamily: "var(--font-rye)" }}
+          >
+            YA SORTEADAS
           </h2>
-          {pasadas.map((rifa) => (
-            <TarjetaRifa key={rifa.id} rifa={rifa} />
+          {pasadas.map((r) => (
+            <CardSorteada key={r.id} rifa={r} />
           ))}
         </section>
       )}

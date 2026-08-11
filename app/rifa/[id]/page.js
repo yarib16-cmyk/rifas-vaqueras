@@ -6,7 +6,7 @@ export const dynamic = "force-dynamic";
 
 export default async function PaginaRifa({ params }) {
   const { id } = await params;
-
+await supabase.rpc("liberar_boletos_vencidos");
   const { data: rifa } = await supabase
     .from("rifas")
     .select("*")
@@ -68,14 +68,19 @@ export default async function PaginaRifa({ params }) {
             Volver
           </Link>
           <Link
-            href="/mis-boletos"
+            href={`/mis-boletos?rifa=${id}`}
             className="rounded-full border border-oro px-3 py-1 text-xs font-bold text-oro"
           >
             Mis boletos
           </Link>
         </div>
+     {rifa.folio && (
+          <p className="mt-2 text-xs font-bold tracking-widest text-oro/70">
+            RIFA No. {String(rifa.folio).padStart(3, "0")}
+          </p>
+        )}
         <h1
-          className="mt-2 text-2xl text-oro"
+          className="text-2xl text-oro"
           style={{ fontFamily: "var(--font-rye)" }}
         >
           {rifa.titulo}
@@ -122,18 +127,42 @@ export default async function PaginaRifa({ params }) {
       {rifa.finalizada && (
         <section className="px-4 pt-5">
           <div className="rounded-2xl bg-mezquite p-5 text-center">
-            <p className="text-xs uppercase tracking-widest text-pergamino/60">
-              Boleto ganador
-            </p>
-            <p
-              className="mt-1 text-5xl leading-none text-oro"
-              style={{ fontFamily: "var(--font-rye)" }}
-            >
-              {rifa.boleto_ganador ?? "—"}
-            </p>
-            {ganador && (
-              <p className="mt-3 font-bold text-pergamino">{ganador}</p>
+            {rifa.sorteo_referencia && (
+              <p className="text-xs uppercase tracking-wide text-pergamino/60">
+                {rifa.sorteo_referencia}
+              </p>
             )}
+            {rifa.fecha_resultado && (
+              <p className="mt-1 text-xs text-pergamino/50">
+                {rifa.fecha_resultado}
+              </p>
+            )}
+
+            {rifa.numero_completo && (
+              <div className="mt-4">
+                <p className="text-xs uppercase tracking-widest text-pergamino/60">
+                  Numero completo
+                </p>
+                <p className="text-2xl font-bold tracking-widest text-pergamino">
+                  {rifa.numero_completo}
+                </p>
+              </div>
+            )}
+
+            <div className="mt-4 border-t border-pergamino/20 pt-4">
+              <p className="text-xs uppercase tracking-widest text-pergamino/60">
+                Boleto ganador
+              </p>
+              <p
+                className="mt-1 text-5xl leading-none text-oro"
+                style={{ fontFamily: "var(--font-rye)" }}
+              >
+                {rifa.boleto_ganador ?? "—"}
+              </p>
+              {ganador && (
+                <p className="mt-3 font-bold text-pergamino">{ganador}</p>
+              )}
+            </div>
           </div>
         </section>
       )}
@@ -149,7 +178,9 @@ export default async function PaginaRifa({ params }) {
       <section className="px-4 pt-5">
         <div className="rounded-2xl bg-white p-4">
           <div className="mb-1 flex justify-between text-xs font-semibold text-mezquite/70">
-            <span>{vendidos} de {total} boletos</span>
+            <span>
+              {vendidos} de {total} boletos
+            </span>
             <span>{porcentaje}%</span>
           </div>
           <div className="h-2.5 w-full overflow-hidden rounded-full bg-disponible">
@@ -191,6 +222,7 @@ export default async function PaginaRifa({ params }) {
           digitos={digitos}
           rifaId={id}
           cerrada={cerrada}
+          opcionesSuerte={rifa.opciones_suerte || "1,2,3,4,5"}
         />
       </section>
     </main>

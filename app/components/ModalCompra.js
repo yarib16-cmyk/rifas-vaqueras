@@ -14,6 +14,8 @@ export default function ModalCompra({
   digitos,
   alConfirmar,
 }) {
+  const router = useRouter();
+
   const [paso, setPaso] = useState("telefono");
   const [telefono, setTelefono] = useState("");
   const [nombre, setNombre] = useState("");
@@ -22,7 +24,6 @@ export default function ModalCompra({
   const [clienteId, setClienteId] = useState(null);
   const [cargando, setCargando] = useState(false);
   const [aviso, setAviso] = useState("");
-  const router = useRouter();
 
   if (!abierto) return null;
 
@@ -36,6 +37,11 @@ export default function ModalCompra({
     setAviso("");
   }
 
+  function cerrarTodo() {
+    reiniciar();
+    cerrar();
+  }
+
   async function buscarCliente() {
     const limpio = telefono.replace(/\D/g, "");
 
@@ -47,17 +53,14 @@ export default function ModalCompra({
     setCargando(true);
     setAviso("");
 
-    const { data } = await supabase
-      .from("clientes")
-      .select("*")
-      .eq("telefono", limpio)
-      .maybeSingle();
+const { data } = await supabase.rpc("buscar_cliente", { tel: limpio });
+    const encontrado = data?.[0];
 
-    if (data) {
-      setClienteId(data.id);
-      setNombre(data.nombre);
-      setApellidos(data.apellidos);
-      setEstado(data.estado);
+    if (encontrado) {
+      setClienteId(encontrado.id);
+      setNombre(encontrado.nombre);
+      setApellidos(encontrado.apellidos);
+      setEstado(encontrado.estado);
       setAviso("Ya te tenemos registrado.");
     }
 
@@ -77,28 +80,36 @@ export default function ModalCompra({
 
     let id = clienteId;
 
-    if (!id) {
-      const { data, error } = await supabase
-        .from("clientes")
-        .insert({
-          telefono,
-          nombre: nombre.trim(),
-          apellidos: apellidos.trim(),
-          estado,
-        })
-        .select()
-        .single();
+if (!id) {
+      const { data, error } = await supabase.rpc("registrar_cliente", {
+        tel: telefono,
+        p_nombre: nombre.trim(),
+        p_apellidos: apellidos.trim(),
+        p_estado: estado,
+      });
 
-      if (error) {
+      if (error || !data) {
         setAviso("No se pudo registrar. Intenta de nuevo.");
         setCargando(false);
         return;
       }
 
-      id = data.id;
+      id = data;
     }
 
-    const grupo = crypto.randomUUID();
+   const grupo = crypto.randomUUID();
+
+    const { data: rifaInfo } = await supabase
+      .from("rifas")
+      .select("horas_para_pagar")
+      .eq("id", rifaId)
+      .single();
+
+    const horas = rifaInfo?.horas_para_pagar ?? 24;
+    const vence = new Date(Date.now() + horas * 60 * 60 * 1000);
+
+    const { data: folioData } = await supabase.rpc("siguiente_folio");
+    const folio = folioData ?? null;
 
     const { error: errorBoletos } = await supabase
       .from("boletos")
@@ -106,7 +117,9 @@ export default function ModalCompra({
         estado: "apartado",
         cliente_id: id,
         grupo_compra: grupo,
+        folio_compra: folio,
         apartado_en: new Date().toISOString(),
+        expira_en: vence.toISOString(),
       })
       .eq("rifa_id", rifaId)
       .in("numero", seleccionados)
@@ -120,15 +133,11 @@ export default function ModalCompra({
     }
 
     setPaso("exito");
+    alConfirmar?.();
 
     setTimeout(() => {
       router.push(`/mis-boletos?tel=${telefono}`);
-    }, 1500);
-  }
-
-  function cerrarTodo() {
-    reiniciar();
-    cerrar();
+    }, 1800);
   }
 
   return (
@@ -138,12 +147,14 @@ export default function ModalCompra({
           <h3 className="text-xl font-bold text-mezquite">
             {paso === "exito" ? "Boletos apartados" : "Apartar boletos"}
           </h3>
-          <button
-            onClick={cerrarTodo}
-            className="rounded-full bg-mezquite/10 px-3 py-1 text-mezquite"
-          >
-            Cerrar
-          </button>
+          {paso !== "exito" && (
+            <button
+              onClick={cerrarTodo}
+              className="rounded-full bg-mezquite/10 px-3 py-1 text-mezquite"
+            >
+              Cerrar
+            </button>
+          )}
         </div>
 
         <div className="mb-4 rounded-xl bg-white p-3">
@@ -178,7 +189,7 @@ export default function ModalCompra({
             <button
               onClick={buscarCliente}
               disabled={cargando}
-              className="mt-4 w-full rounded-xl bg-cuero py-4 font-bold text-white disabled:opacity-50"
+              className="mt-4 w-full rounded-xl bg-cuero py-4 font-bold text-white transition active:scale-95 disabled:opacity-50"
             >
               {cargando ? "Buscando..." : "CONTINUAR"}
             </button>
@@ -230,7 +241,7 @@ export default function ModalCompra({
             <button
               onClick={confirmar}
               disabled={cargando}
-              className="w-full rounded-xl bg-oro py-4 font-bold text-mezquite disabled:opacity-50"
+              className="w-full rounded-xl bg-oro py-4 font-bold text-mezquite transition active:scale-95 disabled:opacity-50"
             >
               {cargando ? "Apartando..." : "APARTAR MIS BOLETOS"}
             </button>
@@ -243,7 +254,10 @@ export default function ModalCompra({
               Listo, tus boletos quedaron apartados
             </p>
             <p className="mt-2 text-sm text-mezquite/70">
-              Te llevamos a tus boletos para pagar...
+              Tienes 24 horas para pagar y subir tu comprobante.
+            </p>
+            <p className="mt-1 text-xs text-mezquite/50">
+              Te llevamos a tus boletos...
             </p>
           </div>
         )}

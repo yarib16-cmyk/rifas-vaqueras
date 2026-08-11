@@ -32,7 +32,7 @@ export default function SubirComprobante({ grupo, alSubir }) {
       .upload(nombre, archivo);
 
     if (errorSubida) {
-      setAviso("No se pudo subir. Intenta de nuevo.");
+  setAviso("No se pudo subir. Intenta de nuevo.");
       setSubiendo(false);
       return;
     }
@@ -49,7 +49,7 @@ export default function SubirComprobante({ grupo, alSubir }) {
     setSubiendo(false);
 
     if (errorBoletos) {
-      setAviso("Se subio la imagen pero no se ligo a tus boletos.");
+     setAviso("Se subio la imagen pero no se ligo a tus boletos.");
       return;
     }
 

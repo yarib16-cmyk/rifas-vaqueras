@@ -15,6 +15,8 @@ const VACIA = {
   serie_maxima: 60000,
   fecha_sorteo: "",
   activa: true,
+  horas_para_pagar: 24,
+  opciones_suerte: "1,2,3,4,5",
 };
 
 export default function GestionRifas() {
@@ -58,7 +60,7 @@ export default function GestionRifas() {
     });
   }
 
-  function editar(rifa) {
+  async function editar(rifa) {
     setEditandoId(rifa.id);
     setForm({
       titulo: rifa.titulo,
@@ -70,15 +72,37 @@ export default function GestionRifas() {
       serie_maxima: rifa.serie_maxima || 60000,
       fecha_sorteo: rifa.fecha_sorteo || "",
       activa: rifa.activa,
+      horas_para_pagar: rifa.horas_para_pagar ?? 24,
+      opciones_suerte: rifa.opciones_suerte || "1,2,3,4,5",
     });
+
+    const { data } = await supabase
+      .from("precios_volumen")
+      .select("cantidad, precio_total")
+      .eq("rifa_id", rifa.id)
+      .order("cantidad");
+
+    if (data && data.length > 0) {
+      setPrecios(data.map((p) => Number(p.precio_total)));
+    }
+
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
 
   function cancelar() {
     setEditandoId(null);
     setForm(VACIA);
+    setPrecios([100, 180, 250, 320, 375]);
     setFoto(null);
     setAviso("");
+  }
+
+  function opcionesArray() {
+    return form.opciones_suerte
+      .split(",")
+      .map((n) => parseInt(n.trim(), 10))
+      .filter((n) => !isNaN(n) && n > 0)
+      .slice(0, 5);
   }
 
   async function guardar() {
@@ -95,8 +119,14 @@ export default function GestionRifas() {
       return;
     }
 
-    if (fin - ini > 9999 && !editandoId) {
-      setAviso("Maximo 10,000 boletos por rifa.");
+    if (fin - ini > 19999 && !editandoId) {
+      setAviso("Maximo 20,000 boletos por rifa.");
+      return;
+    }
+
+    const ops = opcionesArray();
+    if (ops.length === 0) {
+      setAviso("Escribe al menos una opcion para la Maquina de la Suerte.");
       return;
     }
 
@@ -128,6 +158,8 @@ export default function GestionRifas() {
       serie_maxima: form.usa_series ? Number(form.serie_maxima) : null,
       fecha_sorteo: form.fecha_sorteo || null,
       activa: form.activa,
+      horas_para_pagar: Number(form.horas_para_pagar) || 24,
+      opciones_suerte: ops.join(","),
     };
 
     if (fotoUrl) datos.foto_url = fotoUrl;
@@ -144,7 +176,7 @@ export default function GestionRifas() {
         return;
       }
 
-      await guardarPrecios(editandoId);
+      await guardarPrecios(editandoId, ops);
       setAviso("Rifa actualizada.");
     } else {
       const { data: nueva, error } = await supabase
@@ -168,7 +200,7 @@ export default function GestionRifas() {
         await supabase.from("boletos").insert(boletos.slice(i, i + 500));
       }
 
-      await guardarPrecios(nueva.id);
+      await guardarPrecios(nueva.id, ops);
       setAviso(`Rifa creada con ${boletos.length} boletos.`);
     }
 
@@ -177,14 +209,14 @@ export default function GestionRifas() {
     cargar();
   }
 
-  async function guardarPrecios(rifaId) {
+  async function guardarPrecios(rifaId, ops) {
     await supabase.from("precios_volumen").delete().eq("rifa_id", rifaId);
 
-    const filas = precios
-      .map((p, i) => ({
+    const filas = ops
+      .map((cantidad, i) => ({
         rifa_id: rifaId,
-        cantidad: i + 1,
-        precio_total: Number(p) || 0,
+        cantidad,
+        precio_total: Number(precios[i]) || 0,
       }))
       .filter((f) => f.precio_total > 0);
 
@@ -205,6 +237,8 @@ export default function GestionRifas() {
     return <div className="p-6 text-mezquite">Verificando...</div>;
   }
 
+  const ops = opcionesArray();
+
   return (
     <main className="min-h-screen pb-12">
       <header className="bg-mezquite px-4 py-4">
@@ -214,7 +248,10 @@ export default function GestionRifas() {
         >
           GESTION DE RIFAS
         </h1>
-        <Link href="/admin/panel" className="mt-1 block text-xs text-pergamino/60">
+        <Link
+          href="/admin/panel"
+          className="mt-1 block text-xs text-pergamino/60"
+        >
           Volver al panel
         </Link>
       </header>
@@ -308,6 +345,16 @@ export default function GestionRifas() {
             className="mb-3 mt-1 w-full rounded-xl border border-cuero/30 px-4 py-3 text-mezquite outline-none focus:border-cuero"
           />
 
+          <label className="block text-sm font-semibold text-mezquite">
+            Horas para pagar
+          </label>
+          <input
+            type="number"
+            value={form.horas_para_pagar}
+            onChange={(e) => cambiar("horas_para_pagar", e.target.value)}
+            className="mb-3 mt-1 w-full rounded-xl border border-cuero/30 px-4 py-3 text-mezquite outline-none focus:border-cuero"
+          />
+
           <label className="mb-3 flex items-center gap-2">
             <input
               type="checkbox"
@@ -346,15 +393,48 @@ export default function GestionRifas() {
             </span>
           </label>
 
-          <h3 className="mb-2 font-bold text-mezquite">Precios por volumen</h3>
-          {precios.map((p, i) => (
+          <div className="mb-4 rounded-xl bg-pergamino/60 p-3">
+            <label className="block text-sm font-semibold text-mezquite">
+              Maquina de la Suerte
+            </label>
+            <input
+              value={form.opciones_suerte}
+              onChange={(e) => cambiar("opciones_suerte", e.target.value)}
+              placeholder="1,2,3,4,5"
+              className="mt-1 w-full rounded-xl border border-cuero/30 px-4 py-3 text-mezquite outline-none focus:border-cuero"
+            />
+            <p className="mt-1 text-xs text-mezquite/50">
+              Hasta 5 cantidades separadas por coma. Para rifas grandes usa
+              5,10,20,50,100
+            </p>
+
+            {ops.length > 0 && (
+              <div className="mt-2 grid grid-cols-5 gap-1">
+                {ops.map((n, i) => (
+                  <span
+                    key={i}
+                    className="rounded-lg bg-oro py-2 text-center text-sm font-bold text-mezquite"
+                  >
+                    {n}
+                  </span>
+                ))}
+              </div>
+            )}
+          </div>
+
+          <h3 className="mb-2 font-bold text-mezquite">Precios</h3>
+          <p className="mb-2 text-xs text-mezquite/50">
+            El precio corresponde a cada cantidad de la Maquina de la Suerte.
+          </p>
+
+          {ops.map((cantidad, i) => (
             <div key={i} className="mb-2 flex items-center gap-3">
               <span className="w-24 text-sm text-mezquite">
-                {i + 1} {i === 0 ? "boleto" : "boletos"}
+                {cantidad} {cantidad === 1 ? "boleto" : "boletos"}
               </span>
               <input
                 type="number"
-                value={p}
+                value={precios[i] ?? ""}
                 onChange={(e) => cambiarPrecio(i, e.target.value)}
                 className="flex-1 rounded-xl border border-cuero/30 px-4 py-2 text-mezquite outline-none focus:border-cuero"
               />
@@ -371,7 +451,7 @@ export default function GestionRifas() {
             <button
               onClick={guardar}
               disabled={guardando}
-              className="flex-1 rounded-xl bg-cuero py-4 font-bold text-white disabled:opacity-50"
+              className="flex-1 rounded-xl bg-cuero py-4 font-bold text-white transition active:scale-95 disabled:opacity-50"
             >
               {guardando
                 ? "Guardando..."
@@ -398,6 +478,11 @@ export default function GestionRifas() {
           <div key={r.id} className="mb-3 rounded-2xl bg-white p-4">
             <div className="flex items-start justify-between">
               <div>
+                {r.folio && (
+                  <p className="text-xs font-bold tracking-wide text-cuero">
+                    RIFA No. {String(r.folio).padStart(3, "0")}
+                  </p>
+                )}
                 <p className="font-bold text-mezquite">{r.titulo}</p>
                 <p className="text-sm text-mezquite/60">{r.premio}</p>
                 <p className="mt-1 text-xs text-mezquite/50">
@@ -419,13 +504,13 @@ export default function GestionRifas() {
             <div className="mt-3 flex gap-2">
               <button
                 onClick={() => editar(r)}
-                className="flex-1 rounded-xl bg-cuero py-2 text-sm font-bold text-white"
+                className="flex-1 rounded-xl bg-cuero py-2 text-sm font-bold text-white transition active:scale-95"
               >
                 Editar
               </button>
               <button
                 onClick={() => alternarActiva(r)}
-                className="rounded-xl border border-cuero px-4 py-2 text-sm font-bold text-cuero"
+                className="rounded-xl border border-cuero px-4 py-2 text-sm font-bold text-cuero transition active:scale-95"
               >
                 {r.activa ? "Ocultar" : "Mostrar"}
               </button>

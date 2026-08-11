@@ -11,6 +11,9 @@ export default function ModuloGanador() {
   const [rifas, setRifas] = useState([]);
   const [rifaActiva, setRifaActiva] = useState("");
   const [numero, setNumero] = useState("");
+  const [fechaResultado, setFechaResultado] = useState("");
+  const [referencia, setReferencia] = useState("");
+  const [numeroCompleto, setNumeroCompleto] = useState("");
   const [resultado, setResultado] = useState(null);
   const [verTelefono, setVerTelefono] = useState(false);
   const [cargando, setCargando] = useState(false);
@@ -70,6 +73,11 @@ export default function ModuloGanador() {
   }
 
   async function registrarGanador() {
+    if (!fechaResultado) {
+      setAviso("Escribe la fecha en que se realizo el sorteo.");
+      return;
+    }
+
     if (!confirm("Registrar este ganador y finalizar la rifa?")) return;
 
     setCargando(true);
@@ -79,6 +87,9 @@ export default function ModuloGanador() {
       .update({
         boleto_ganador: Number(numero),
         cliente_ganador_id: resultado.clientes.id,
+        fecha_resultado: fechaResultado,
+        sorteo_referencia: referencia.trim() || null,
+        numero_completo: numeroCompleto.trim() || null,
         finalizada: true,
         activa: false,
       })
@@ -96,7 +107,8 @@ export default function ModuloGanador() {
   }
 
   async function borrarRifa(id, titulo) {
-    if (!confirm(`Eliminar "${titulo}" y todos sus boletos? Esto no se puede deshacer.`)) return;
+    if (!confirm(`Eliminar "${titulo}" y todos sus boletos? Esto no se puede deshacer.`))
+      return;
 
     const { error } = await supabase.from("rifas").delete().eq("id", id);
 
@@ -156,7 +168,7 @@ export default function ModuloGanador() {
               setResultado(null);
               setAviso("");
             }}
-            className="mb-3 mt-1 w-full rounded-xl border border-cuero/30 px-4 py-3 text-mezquite outline-none focus:border-cuero"
+            className="mb-4 mt-1 w-full rounded-xl border border-cuero/30 px-4 py-3 text-mezquite outline-none focus:border-cuero"
           >
             {rifas.map((r) => (
               <option key={r.id} value={r.id}>
@@ -166,20 +178,58 @@ export default function ModuloGanador() {
           </select>
 
           {rifa?.finalizada && (
-            <p className="mb-3 rounded-lg bg-pagado/15 px-3 py-2 text-sm text-pagado">
-              Ganador registrado: boleto {rifa.boleto_ganador}
-            </p>
+            <div className="mb-4 rounded-xl bg-pagado/15 p-3 text-sm text-mezquite">
+              <p className="font-bold text-pagado">Ya finalizada</p>
+              <p className="mt-1">Boleto ganador: {rifa.boleto_ganador}</p>
+              {rifa.sorteo_referencia && <p>{rifa.sorteo_referencia}</p>}
+              {rifa.numero_completo && (
+                <p>Numero completo: {rifa.numero_completo}</p>
+              )}
+              {rifa.fecha_resultado && <p>Fecha: {rifa.fecha_resultado}</p>}
+            </div>
           )}
 
+          <h3 className="mb-2 font-bold text-mezquite">Datos del sorteo</h3>
+
           <label className="block text-sm font-semibold text-mezquite">
-            Numero ganador
+            Referencia del sorteo
+          </label>
+          <input
+            value={referencia}
+            onChange={(e) => setReferencia(e.target.value)}
+            placeholder="Sorteo Mayor No. 3856 - Loteria Nacional"
+            className="mb-3 mt-1 w-full rounded-xl border border-cuero/30 px-4 py-3 text-mezquite outline-none focus:border-cuero"
+          />
+
+          <label className="block text-sm font-semibold text-mezquite">
+            Numero completo que salio
+          </label>
+          <input
+            value={numeroCompleto}
+            onChange={(e) => setNumeroCompleto(e.target.value)}
+            placeholder="45678"
+            className="mb-3 mt-1 w-full rounded-xl border border-cuero/30 px-4 py-3 text-mezquite outline-none focus:border-cuero"
+          />
+
+          <label className="block text-sm font-semibold text-mezquite">
+            Fecha en que se realizo
+          </label>
+          <input
+            type="date"
+            value={fechaResultado}
+            onChange={(e) => setFechaResultado(e.target.value)}
+            className="mb-4 mt-1 w-full rounded-xl border border-cuero/30 px-4 py-3 text-mezquite outline-none focus:border-cuero"
+          />
+
+          <label className="block text-sm font-semibold text-mezquite">
+            Boleto ganador de tu rifa
           </label>
           <div className="mt-1 flex gap-2">
             <input
               type="number"
               value={numero}
               onChange={(e) => setNumero(e.target.value)}
-              placeholder="Ej. 345"
+              placeholder="Ej. 678"
               className="flex-1 rounded-xl border border-cuero/30 px-4 py-3 text-mezquite outline-none focus:border-cuero"
             />
             <button
@@ -205,7 +255,10 @@ export default function ModuloGanador() {
             <p className="text-center text-xs text-mezquite/60">
               Boleto ganador
             </p>
-            <p className="text-center text-4xl font-bold text-oro">
+            <p
+              className="text-center text-4xl font-bold text-oro"
+              style={{ fontFamily: "var(--font-rye)" }}
+            >
               {resultado.numero}
             </p>
 
@@ -243,10 +296,14 @@ export default function ModuloGanador() {
                 <p className="text-xs text-mezquite/60">Estado del boleto</p>
                 <p
                   className={`font-bold ${
-                    resultado.estado === "pagado" ? "text-pagado" : "text-apartado"
+                    resultado.estado === "pagado"
+                      ? "text-pagado"
+                      : "text-apartado"
                   }`}
                 >
-                  {resultado.estado === "pagado" ? "Pagado" : "Apartado (sin pagar)"}
+                  {resultado.estado === "pagado"
+                    ? "Pagado"
+                    : "Apartado (sin pagar)"}
                 </p>
               </div>
             </div>

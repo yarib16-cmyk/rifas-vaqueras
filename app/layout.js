@@ -14,14 +14,18 @@ const inter = Inter({
 
 export const metadata = {
   title: "Rifas Vaqueras",
-  description: "Participa en nuestras rifas y gana grandes premios",
+  description: "Rifas con sangre vaquera y corazon ranchero",
 };
 
 export default function RootLayout({ children }) {
   return (
     <html lang="es">
-      <body className={`${rye.variable} ${inter.variable} font-sans`}>
-        {children}
+      <body
+        className={`${rye.variable} ${inter.variable} bg-mezquite/20 font-sans`}
+      >
+        <div className="mx-auto min-h-screen max-w-md bg-pergamino shadow-2xl">
+          {children}
+        </div>
       </body>
     </html>
   );
