@@ -6,14 +6,8 @@ import Link from "next/link";
 import { supabase } from "@/lib/supabase";
 import SubirComprobante from "@/app/components/SubirComprobante";
 import Contador from "@/app/components/Contador";
+import { calcularTotal } from "@/lib/precios";
 
-function calcularTotal(cantidad, precios) {
-  if (!precios || precios.length === 0) return null;
-  const exacto = precios.find((p) => p.cantidad === cantidad);
-  if (exacto) return Number(exacto.precio_total);
-  const unitario = precios.find((p) => p.cantidad === 1);
-  return unitario ? Number(unitario.precio_total) * cantidad : null;
-}
 
 function folioTexto(folio) {
   return folio ? `No. ${String(folio).padStart(3, "0")}` : "";

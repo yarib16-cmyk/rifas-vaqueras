@@ -192,24 +192,48 @@ await supabase.rpc("liberar_boletos_vencidos");
         </div>
       </section>
 
-      {!cerrada && precios && precios.length > 0 && (
+    {!cerrada && precios && precios.length > 0 && (
         <section className="px-4 pt-5">
           <h3 className="mb-2 text-lg font-bold text-mezquite">Precios</h3>
           <div className="overflow-hidden rounded-2xl bg-white">
-            {precios.map((p, i) => (
-              <div
-                key={p.cantidad}
-                className={`flex justify-between px-4 py-3 text-sm ${
-                  i % 2 === 0 ? "bg-white" : "bg-pergamino/50"
-                }`}
-              >
-                <span className="text-mezquite">
-                  {p.cantidad} {p.cantidad === 1 ? "boleto" : "boletos"}
-                </span>
-                <span className="font-bold text-cuero">${p.precio_total}</span>
-              </div>
-            ))}
+            {precios.map((p, i) => {
+              const unit = Number(p.precio_total) / Number(p.cantidad);
+              const base = Number(precios[0].precio_total) / Number(precios[0].cantidad);
+              const ahorro = base > 0 ? Math.round((1 - unit / base) * 100) : 0;
+
+              return (
+                <div
+                  key={p.cantidad}
+                  className={`flex items-center justify-between px-4 py-3 text-sm ${
+                    i % 2 === 0 ? "bg-white" : "bg-pergamino/50"
+                  }`}
+                >
+                  <div>
+                    <span className="text-mezquite">
+                      {p.cantidad} {p.cantidad === 1 ? "boleto" : "boletos"}
+                    </span>
+                    {ahorro > 0 && (
+                      <span className="ml-2 rounded bg-pagado/20 px-2 py-0.5 text-xs font-bold text-pagado">
+                        -{ahorro}%
+                      </span>
+                    )}
+                  </div>
+                  <div className="text-right">
+                    <span className="font-bold text-cuero">
+                      ${p.precio_total}
+                    </span>
+                    <span className="block text-xs text-mezquite/50">
+                      ${unit.toFixed(2)} c/u
+                    </span>
+                  </div>
+                </div>
+              );
+            })}
           </div>
+          <p className="mt-2 text-center text-xs text-mezquite/50">
+            Si compras una cantidad intermedia, se aplica el precio del paquete
+            alcanzado.
+          </p>
         </section>
       )}
 

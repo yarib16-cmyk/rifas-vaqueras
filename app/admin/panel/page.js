@@ -4,14 +4,8 @@ import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { supabase } from "@/lib/supabase";
+import { calcularTotal } from "@/lib/precios";
 
-function calcularTotal(cantidad, precios) {
-  if (!precios || precios.length === 0) return null;
-  const exacto = precios.find((p) => p.cantidad === cantidad);
-  if (exacto) return Number(exacto.precio_total);
-  const unitario = precios.find((p) => p.cantidad === 1);
-  return unitario ? Number(unitario.precio_total) * cantidad : null;
-}
 
 export default function PanelAdmin() {
   const router = useRouter();

@@ -2,6 +2,7 @@
 
 import { useState, useMemo } from "react";
 import ModalCompra from "./ModalCompra";
+import { calcularTotal } from "@/lib/precios";
 
 const COLORES = {
   disponible: "bg-disponible text-mezquite border border-gray-300",
@@ -24,6 +25,7 @@ export default function GrillaBoletos({
     .map((n) => parseInt(n.trim(), 10))
     .filter((n) => !isNaN(n) && n > 0)
     .slice(0, 5);
+
   const [seleccionados, setSeleccionados] = useState([]);
   const [modalAbierto, setModalAbierto] = useState(false);
   const [girando, setGirando] = useState(false);
@@ -67,17 +69,6 @@ export default function GrillaBoletos({
     );
   }
 
-  function calcularTotal() {
-    const cantidad = seleccionados.length;
-    if (cantidad === 0) return 0;
-
-    const tarifa = precios?.find((p) => p.cantidad === cantidad);
-    if (tarifa) return Number(tarifa.precio_total);
-
-    const unitario = precios?.find((p) => p.cantidad === 1);
-    return unitario ? Number(unitario.precio_total) * cantidad : 0;
-  }
-
   function tirarSuerte(cuantos) {
     const libres = (boletos || [])
       .filter((b) => b.estado === "disponible")
@@ -112,14 +103,15 @@ export default function GrillaBoletos({
     }, 120);
   }
 
-  const total = calcularTotal();
+  const total = calcularTotal(seleccionados.length, precios);
+
   const libresTotales = (boletos || []).filter(
     (b) => b.estado === "disponible"
   ).length;
 
   return (
     <>
-      {!cerrada && (
+      {!cerrada && OPCIONES.length > 0 && (
         <div className="mb-5 rounded-2xl bg-mezquite p-4">
           <p
             className="text-center text-lg text-oro"
