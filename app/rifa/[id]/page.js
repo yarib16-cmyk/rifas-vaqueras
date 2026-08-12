@@ -1,12 +1,14 @@
 import { supabase } from "@/lib/supabase";
 import Link from "next/link";
 import GrillaBoletos from "@/app/components/GrillaBoletos";
+import { ventasCerradas, razonDeCierre, sorteoPospuesto } from "@/lib/cierre";
 
 export const dynamic = "force-dynamic";
 
 export default async function PaginaRifa({ params }) {
   const { id } = await params;
-await supabase.rpc("liberar_boletos_vencidos");
+  await supabase.rpc("liberar_boletos_vencidos");
+
   const { data: rifa } = await supabase
     .from("rifas")
     .select("*")
@@ -53,12 +55,17 @@ await supabase.rpc("liberar_boletos_vencidos");
 
   const digitos = String(rifa.numero_final).length;
   const total = rifa.numero_final - rifa.numero_inicial + 1;
-  const vendidos = (boletos || []).filter(
-    (b) => b.estado !== "disponible"
-  ).length;
+  const vendidos = (boletos || []).filter((b) => b.estado !== "disponible")
+    .length;
+  const pagados = (boletos || []).filter((b) => b.estado === "pagado").length;
   const porcentaje = total > 0 ? Math.round((vendidos / total) * 100) : 0;
 
-  const cerrada = rifa.finalizada || !rifa.activa;
+  const cerrada =
+    !rifa.activa || ventasCerradas(rifa, pagados);
+  const motivo = !rifa.activa
+    ? "Esta rifa esta cerrada. Ya no se pueden apartar boletos."
+    : razonDeCierre(rifa, pagados);
+  const pospuesta = sorteoPospuesto(rifa, pagados);
 
   return (
     <main className="min-h-screen pb-32">
@@ -74,7 +81,7 @@ await supabase.rpc("liberar_boletos_vencidos");
             Mis boletos
           </Link>
         </div>
-     {rifa.folio && (
+        {rifa.folio && (
           <p className="mt-2 text-xs font-bold tracking-widest text-oro/70">
             RIFA No. {String(rifa.folio).padStart(3, "0")}
           </p>
@@ -86,6 +93,18 @@ await supabase.rpc("liberar_boletos_vencidos");
           {rifa.titulo}
         </h1>
       </header>
+
+      {rifa.en_vivo && !rifa.finalizada && (
+        <div className="bg-oxido px-4 py-2 text-center text-sm font-bold text-white">
+          EN VIVO AHORA
+        </div>
+      )}
+
+      {rifa.se_rifa_hoy && !rifa.en_vivo && !rifa.finalizada && (
+        <div className="bg-oro px-4 py-2 text-center text-sm font-bold text-mezquite">
+          SE RIFA HOY
+        </div>
+      )}
 
       <section className="px-4 pt-4">
         <div className="relative overflow-hidden rounded-2xl bg-cuero-claro">
@@ -170,7 +189,16 @@ await supabase.rpc("liberar_boletos_vencidos");
       {cerrada && !rifa.finalizada && (
         <section className="px-4 pt-5">
           <p className="rounded-2xl bg-oro/20 p-4 text-center text-sm font-semibold text-mezquite">
-            Esta rifa esta cerrada. Ya no se pueden apartar boletos.
+            {motivo || "Ventas cerradas."}
+          </p>
+        </section>
+      )}
+
+      {pospuesta && !cerrada && (
+        <section className="px-4 pt-5">
+          <p className="rounded-2xl bg-cuero/15 p-4 text-center text-sm font-semibold text-mezquite">
+            El sorteo se realizara cuando se complete la venta. Todavia puedes
+            comprar tus boletos.
           </p>
         </section>
       )}
@@ -192,13 +220,14 @@ await supabase.rpc("liberar_boletos_vencidos");
         </div>
       </section>
 
-    {!cerrada && precios && precios.length > 0 && (
+      {!cerrada && precios && precios.length > 0 && (
         <section className="px-4 pt-5">
           <h3 className="mb-2 text-lg font-bold text-mezquite">Precios</h3>
           <div className="overflow-hidden rounded-2xl bg-white">
             {precios.map((p, i) => {
               const unit = Number(p.precio_total) / Number(p.cantidad);
-              const base = Number(precios[0].precio_total) / Number(precios[0].cantidad);
+              const base =
+                Number(precios[0].precio_total) / Number(precios[0].cantidad);
               const ahorro = base > 0 ? Math.round((1 - unit / base) * 100) : 0;
 
               return (

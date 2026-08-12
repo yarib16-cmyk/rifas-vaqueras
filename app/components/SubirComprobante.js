@@ -32,7 +32,8 @@ export default function SubirComprobante({ grupo, alSubir }) {
       .upload(nombre, archivo);
 
     if (errorSubida) {
-  setAviso("No se pudo subir. Intenta de nuevo.");
+      console.log("ERROR STORAGE:", errorSubida);
+      setAviso("No se pudo subir. Intenta de nuevo.");
       setSubiendo(false);
       return;
     }
@@ -49,7 +50,8 @@ export default function SubirComprobante({ grupo, alSubir }) {
     setSubiendo(false);
 
     if (errorBoletos) {
-     setAviso("Se subio la imagen pero no se ligo a tus boletos.");
+      console.log("ERROR BOLETOS:", errorBoletos);
+      setAviso("Se subio la imagen pero no se ligo a tus boletos.");
       return;
     }
 
@@ -65,6 +67,11 @@ export default function SubirComprobante({ grupo, alSubir }) {
         <p className="mt-1 text-xs text-mezquite/60">
           Estamos revisando tu pago
         </p>
+        {aviso && (
+          <p className="mt-2 rounded-lg bg-oro/20 px-3 py-2 text-xs text-mezquite">
+            {aviso}
+          </p>
+        )}
         <label className="mt-2 inline-block cursor-pointer text-xs text-cuero underline">
           {subiendo ? "Subiendo..." : "Cambiar comprobante"}
           <input

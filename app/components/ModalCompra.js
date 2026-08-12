@@ -53,7 +53,7 @@ export default function ModalCompra({
     setCargando(true);
     setAviso("");
 
-const { data } = await supabase.rpc("buscar_cliente", { tel: limpio });
+    const { data } = await supabase.rpc("buscar_cliente", { tel: limpio });
     const encontrado = data?.[0];
 
     if (encontrado) {
@@ -80,7 +80,7 @@ const { data } = await supabase.rpc("buscar_cliente", { tel: limpio });
 
     let id = clienteId;
 
-if (!id) {
+    if (!id) {
       const { data, error } = await supabase.rpc("registrar_cliente", {
         tel: telefono,
         p_nombre: nombre.trim(),
@@ -97,7 +97,7 @@ if (!id) {
       id = data;
     }
 
-   const grupo = crypto.randomUUID();
+    const grupo = crypto.randomUUID();
 
     const { data: rifaInfo } = await supabase
       .from("rifas")

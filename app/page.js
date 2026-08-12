@@ -1,5 +1,6 @@
 import { supabase } from "@/lib/supabase";
 import Link from "next/link";
+import { ventasCerradas } from "@/lib/cierre";
 
 export const dynamic = "force-dynamic";
 
@@ -25,6 +26,12 @@ async function obtenerRifas() {
         .select("*", { count: "exact", head: true })
         .eq("rifa_id", rifa.id)
         .in("estado", ["apartado", "pagado"]);
+
+      const { count: pagados } = await supabase
+        .from("boletos")
+        .select("*", { count: "exact", head: true })
+        .eq("rifa_id", rifa.id)
+        .eq("estado", "pagado");
 
       const total = rifa.numero_final - rifa.numero_inicial + 1;
       const vendidosNum = vendidos || 0;
@@ -53,10 +60,12 @@ async function obtenerRifas() {
         ...rifa,
         precio: precio?.precio_total ?? null,
         vendidos: vendidosNum,
+        pagados: pagados || 0,
         total,
         porcentaje,
         restantes,
         ganador,
+        cerrada: ventasCerradas(rifa, pagados || 0),
       };
     })
   );
@@ -97,7 +106,11 @@ function Folio({ folio }) {
 }
 
 function Cinta({ texto, tono }) {
-  const fondo = tono === "urgente" ? "bg-oxido" : "bg-pagado";
+  let fondo = "bg-pagado";
+  if (tono === "urgente") fondo = "bg-oxido";
+  if (tono === "vivo") fondo = "bg-oxido animate-pulse";
+  if (tono === "hoy") fondo = "bg-oro text-mezquite";
+
   return (
     <span
       className={`absolute right-0 top-4 z-10 px-4 py-1 text-xs font-bold tracking-wider text-white shadow-lg ${fondo}`}
@@ -144,7 +157,9 @@ function CardActiva({ rifa }) {
   const nueva = !casiAgotada && esNueva(rifa.creada_en);
 
   let cinta = null;
-  if (casiAgotada) cinta = <Cinta texto="ULTIMOS BOLETOS" tono="urgente" />;
+  if (rifa.en_vivo) cinta = <Cinta texto="EN VIVO" tono="vivo" />;
+  else if (rifa.se_rifa_hoy) cinta = <Cinta texto="SE RIFA HOY" tono="hoy" />;
+  else if (casiAgotada) cinta = <Cinta texto="ULTIMOS BOLETOS" tono="urgente" />;
   else if (nueva) cinta = <Cinta texto="NUEVA" tono="fresco" />;
 
   return (
@@ -164,7 +179,13 @@ function CardActiva({ rifa }) {
           {rifa.premio}
         </p>
 
-        {rifa.precio !== null && (
+        {rifa.cerrada && (
+          <p className="mt-3 rounded-xl bg-mezquite/10 py-2 text-center text-sm font-bold text-mezquite">
+            VENTAS CERRADAS
+          </p>
+        )}
+
+        {rifa.precio !== null && !rifa.cerrada && (
           <p className="mt-3 text-center">
             <span className="text-3xl font-bold text-cuero">
               ${rifa.precio}
@@ -228,7 +249,7 @@ function CardActiva({ rifa }) {
           href={`/rifa/${rifa.id}`}
           className="block w-full rounded-xl bg-cuero py-4 text-center text-base font-bold tracking-wide text-white transition active:scale-95 active:bg-mezquite"
         >
-          VER BOLETOS
+          {rifa.cerrada ? "VER LA RIFA" : "VER BOLETOS"}
         </Link>
 
         <Link

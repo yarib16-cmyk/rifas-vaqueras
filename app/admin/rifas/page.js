@@ -11,13 +11,18 @@ const VACIA = {
   descripcion: "",
   numero_inicial: 0,
   numero_final: 999,
-  usa_series: false,
-  serie_maxima: 60000,
   fecha_sorteo: "",
   activa: true,
   horas_para_pagar: 24,
   opciones_suerte: "1,2,3,4,5",
 };
+
+const PAQUETES = [
+  { id: "mini", nombre: "Mini · 100 boletos (00 al 99)", ini: 0, fin: 99 },
+  { id: "chica", nombre: "Chica · 1,000 boletos (000 al 999)", ini: 0, fin: 999 },
+  { id: "mediana", nombre: "Mediana · 5,000 boletos (0000 al 4999)", ini: 0, fin: 4999 },
+  { id: "grande", nombre: "Grande · 10,000 boletos (0000 al 9999)", ini: 0, fin: 9999 },
+];
 
 export default function GestionRifas() {
   const router = useRouter();
@@ -28,6 +33,7 @@ export default function GestionRifas() {
   const [foto, setFoto] = useState(null);
   const [editandoId, setEditandoId] = useState(null);
   const [guardando, setGuardando] = useState(false);
+  const [progreso, setProgreso] = useState("");
   const [aviso, setAviso] = useState("");
 
   useEffect(() => {
@@ -60,6 +66,21 @@ export default function GestionRifas() {
     });
   }
 
+  function obtenerIdPaquete(f) {
+    const p = PAQUETES.find(
+      (x) =>
+        x.ini === Number(f.numero_inicial) && x.fin === Number(f.numero_final)
+    );
+    return p ? p.id : "personalizado";
+  }
+
+  function aplicarPaquete(idPaquete) {
+    const p = PAQUETES.find((x) => x.id === idPaquete);
+    if (p) {
+      setForm((f) => ({ ...f, numero_inicial: p.ini, numero_final: p.fin }));
+    }
+  }
+
   async function editar(rifa) {
     setEditandoId(rifa.id);
     setForm({
@@ -68,8 +89,6 @@ export default function GestionRifas() {
       descripcion: rifa.descripcion || "",
       numero_inicial: rifa.numero_inicial,
       numero_final: rifa.numero_final,
-      usa_series: rifa.usa_series,
-      serie_maxima: rifa.serie_maxima || 60000,
       fecha_sorteo: rifa.fecha_sorteo || "",
       activa: rifa.activa,
       horas_para_pagar: rifa.horas_para_pagar ?? 24,
@@ -95,6 +114,7 @@ export default function GestionRifas() {
     setPrecios([100, 180, 250, 320, 375]);
     setFoto(null);
     setAviso("");
+    setProgreso("");
   }
 
   function opcionesArray() {
@@ -154,8 +174,6 @@ export default function GestionRifas() {
       descripcion: form.descripcion.trim() || null,
       numero_inicial: ini,
       numero_final: fin,
-      usa_series: form.usa_series,
-      serie_maxima: form.usa_series ? Number(form.serie_maxima) : null,
       fecha_sorteo: form.fecha_sorteo || null,
       activa: form.activa,
       horas_para_pagar: Number(form.horas_para_pagar) || 24,
@@ -197,9 +215,15 @@ export default function GestionRifas() {
       }
 
       for (let i = 0; i < boletos.length; i += 500) {
+        setProgreso(
+          `Creando boletos... ${Math.min(i + 500, boletos.length)} de ${
+            boletos.length
+          }`
+        );
         await supabase.from("boletos").insert(boletos.slice(i, i + 500));
       }
 
+      setProgreso("");
       await guardarPrecios(nueva.id, ops);
       setAviso(`Rifa creada con ${boletos.length} boletos.`);
     }
@@ -238,6 +262,10 @@ export default function GestionRifas() {
   }
 
   const ops = opcionesArray();
+  const paqueteActual = obtenerIdPaquete(form);
+  const totalBoletos =
+    Number(form.numero_final) - Number(form.numero_inicial) + 1;
+  const digitos = String(form.numero_final).length;
 
   return (
     <main className="min-h-screen pb-12">
@@ -302,36 +330,41 @@ export default function GestionRifas() {
             className="mb-3 mt-1 w-full text-sm text-mezquite"
           />
 
-          <div className="mb-3 grid grid-cols-2 gap-3">
-            <div>
-              <label className="block text-sm font-semibold text-mezquite">
-                Del numero
-              </label>
-              <input
-                type="number"
-                value={form.numero_inicial}
-                onChange={(e) => cambiar("numero_inicial", e.target.value)}
-                disabled={editandoId}
-                className="mt-1 w-full rounded-xl border border-cuero/30 px-4 py-3 text-mezquite outline-none focus:border-cuero disabled:bg-pergamino/50"
-              />
-            </div>
-            <div>
-              <label className="block text-sm font-semibold text-mezquite">
-                Al numero
-              </label>
-              <input
-                type="number"
-                value={form.numero_final}
-                onChange={(e) => cambiar("numero_final", e.target.value)}
-                disabled={editandoId}
-                className="mt-1 w-full rounded-xl border border-cuero/30 px-4 py-3 text-mezquite outline-none focus:border-cuero disabled:bg-pergamino/50"
-              />
-            </div>
+          <label className="block text-sm font-semibold text-mezquite">
+            Tamano de la rifa
+          </label>
+          <select
+            value={paqueteActual}
+            onChange={(e) => aplicarPaquete(e.target.value)}
+            disabled={editandoId != null}
+            className="mt-1 w-full rounded-xl border border-cuero/30 bg-white px-4 py-3 text-mezquite outline-none focus:border-cuero disabled:bg-pergamino/50 disabled:opacity-80"
+          >
+            {PAQUETES.map((p) => (
+              <option key={p.id} value={p.id}>
+                {p.nombre}
+              </option>
+            ))}
+            {paqueteActual === "personalizado" && (
+              <option value="personalizado" disabled>
+                Personalizado
+              </option>
+            )}
+          </select>
+
+          <div className="mb-3 mt-2 rounded-xl bg-pergamino/60 p-3 text-center">
+            <p className="text-xs text-mezquite/60">Se crearan</p>
+            <p className="text-2xl font-bold text-cuero">
+              {totalBoletos.toLocaleString("es-MX")}
+            </p>
+            <p className="text-xs text-mezquite/60">
+              boletos, del {String(form.numero_inicial).padStart(digitos, "0")}{" "}
+              al {form.numero_final}
+            </p>
           </div>
 
           {editandoId && (
             <p className="mb-3 text-xs text-mezquite/50">
-              El rango no se puede cambiar despues de crear la rifa.
+              El tamano no se puede cambiar despues de crear la rifa.
             </p>
           )}
 
@@ -354,32 +387,6 @@ export default function GestionRifas() {
             onChange={(e) => cambiar("horas_para_pagar", e.target.value)}
             className="mb-3 mt-1 w-full rounded-xl border border-cuero/30 px-4 py-3 text-mezquite outline-none focus:border-cuero"
           />
-
-          <label className="mb-3 flex items-center gap-2">
-            <input
-              type="checkbox"
-              checked={form.usa_series}
-              onChange={(e) => cambiar("usa_series", e.target.checked)}
-              className="h-5 w-5"
-            />
-            <span className="text-sm font-semibold text-mezquite">
-              Sistema de series (Loteria Nacional)
-            </span>
-          </label>
-
-          {form.usa_series && (
-            <div className="mb-3">
-              <label className="block text-sm font-semibold text-mezquite">
-                Serie maxima
-              </label>
-              <input
-                type="number"
-                value={form.serie_maxima}
-                onChange={(e) => cambiar("serie_maxima", e.target.value)}
-                className="mt-1 w-full rounded-xl border border-cuero/30 px-4 py-3 text-mezquite outline-none focus:border-cuero"
-              />
-            </div>
-          )}
 
           <label className="mb-4 flex items-center gap-2">
             <input
@@ -409,7 +416,10 @@ export default function GestionRifas() {
             </p>
 
             {ops.length > 0 && (
-              <div className="mt-2 grid grid-cols-5 gap-1">
+              <div
+                className="mt-2 grid gap-1"
+                style={{ gridTemplateColumns: `repeat(${ops.length}, 1fr)` }}
+              >
                 {ops.map((n, i) => (
                   <span
                     key={i}
@@ -440,6 +450,12 @@ export default function GestionRifas() {
               />
             </div>
           ))}
+
+          {progreso && (
+            <p className="mt-3 rounded-lg bg-cuero/15 px-3 py-2 text-center text-sm font-semibold text-cuero">
+              {progreso}
+            </p>
+          )}
 
           {aviso && (
             <p className="mt-3 rounded-lg bg-oro/20 px-3 py-2 text-sm text-mezquite">
@@ -486,8 +502,10 @@ export default function GestionRifas() {
                 <p className="font-bold text-mezquite">{r.titulo}</p>
                 <p className="text-sm text-mezquite/60">{r.premio}</p>
                 <p className="mt-1 text-xs text-mezquite/50">
-                  Numeros {r.numero_inicial} al {r.numero_final}
-                  {r.usa_series && " · Series activas"}
+                  {(r.numero_final - r.numero_inicial + 1).toLocaleString(
+                    "es-MX"
+                  )}{" "}
+                  boletos · {r.numero_inicial} al {r.numero_final}
                 </p>
               </div>
               <span

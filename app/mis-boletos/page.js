@@ -8,7 +8,6 @@ import SubirComprobante from "@/app/components/SubirComprobante";
 import Contador from "@/app/components/Contador";
 import { calcularTotal } from "@/lib/precios";
 
-
 function folioTexto(folio) {
   return folio ? `No. ${String(folio).padStart(3, "0")}` : "";
 }
@@ -194,7 +193,7 @@ function Contenido() {
       c.boletos.some((b) => b.numero === c.boletoGanador);
 
     return (
-      <div className="mb-4 rounded-2xl bg-white p-4">
+      <div className="mb-4 rounded-2xl border border-gray-100 bg-white p-4 shadow-sm">
         <div className="mb-2 flex items-start justify-between">
           <div>
             {c.folio && (
@@ -371,7 +370,7 @@ function Contenido() {
 
       {cliente && (
         <section className="px-4 pt-5">
-          <div className="rounded-2xl bg-white p-4">
+          <div className="rounded-2xl bg-white p-4 shadow-sm">
             <p className="text-xs text-mezquite/60">Comprador</p>
             <p className="text-lg font-bold text-mezquite">
               {cliente.nombre} {cliente.apellidos}
@@ -394,7 +393,7 @@ function Contenido() {
 
       {hayPendientes && totalPendiente > 0 && (
         <section className="px-4 pt-4">
-          <div className="rounded-2xl bg-mezquite p-4">
+          <div className="rounded-2xl border border-oro/20 bg-mezquite p-4 shadow-lg">
             <p className="text-center text-sm text-pergamino/70">
               Total por pagar
             </p>
@@ -419,9 +418,14 @@ function Contenido() {
               </div>
             )}
 
-            <p className="mt-3 text-center text-xs text-pergamino/50">
-              Anota tu folio de pago en el concepto de la transferencia
-            </p>
+            <div className="mt-4 rounded-xl border-2 border-oro bg-oro/25 p-3">
+              <p className="text-center text-sm font-bold text-oro">
+                IMPORTANTE
+              </p>
+              <p className="mt-1 text-center text-sm font-semibold text-pergamino">
+                Anota tu folio de pago en el concepto de la transferencia
+              </p>
+            </div>
           </div>
         </section>
       )}
@@ -441,7 +445,10 @@ function Contenido() {
           </h2>
 
           {pagos.map((p, i) => (
-            <div key={i} className="mb-3 rounded-2xl bg-white p-4">
+            <div
+              key={i}
+              className="mb-3 rounded-2xl border border-gray-100 bg-white p-4 shadow-sm"
+            >
               <p className="font-bold text-cuero">{p.tipo}</p>
 
               <div className="mt-3 space-y-3 text-sm">

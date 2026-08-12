@@ -304,6 +304,9 @@ export default function PanelAdmin() {
           <Link href="/admin/rifas" className="text-xs text-oro underline">
             Gestionar rifas
           </Link>
+          <Link href="/admin/cierre" className="text-xs text-oro underline">
+            Cierre de ventas
+          </Link>
           <Link href="/admin/ganador" className="text-xs text-oro underline">
             Ganador
           </Link>
