@@ -31,6 +31,13 @@ function Contenido() {
 
   const [lada, setLada] = useState(ladaInicial);
   const [telefono, setTelefono] = useState(telInicial);
+
+  const [paso, setPaso] = useState("telefono");
+  const [telOk, setTelOk] = useState("");
+  const [ladaOk, setLadaOk] = useState("52");
+  const [pass1, setPass1] = useState("");
+  const [pass2, setPass2] = useState("");
+
   const [cliente, setCliente] = useState(null);
   const [compras, setCompras] = useState([]);
   const [pagos, setPagos] = useState([]);
@@ -80,6 +87,15 @@ function Contenido() {
     }
   }
 
+  function reiniciar() {
+    setPaso("telefono");
+    setPass1("");
+    setPass2("");
+    setCliente(null);
+    setCompras([]);
+    setAviso("");
+  }
+
   async function buscar(numeroDirecto, ladaDirecta) {
     const numBusqueda = (numeroDirecto ?? telefono).replace(/\D/g, "");
     const ladaBusqueda = ladaDirecta ?? lada;
@@ -100,17 +116,80 @@ function Contenido() {
 
     await supabase.rpc("liberar_boletos_vencidos");
 
-    const { data: clientes } = await supabase.rpc("buscar_cliente", {
+    const { data: tiene } = await supabase.rpc("tiene_password", {
       tel: numBusqueda,
-      p_lada: ladaBusqueda
+      p_lada: ladaBusqueda,
     });
-    const cli = clientes?.[0];
 
-    if (!cli) {
-      setAviso("No encontramos boletos con ese numero y pais.");
-      setCargando(false);
+    setCargando(false);
+
+    if (tiene === null || tiene === undefined) {
+      setAviso("No encontramos boletos con ese numero.");
       return;
     }
+
+    setTelOk(numBusqueda);
+    setLadaOk(ladaBusqueda);
+    setPass1("");
+    setPass2("");
+    setPaso(tiene ? "entrar" : "crear");
+  }
+
+  async function crearPassword() {
+    if (pass1.length < 6) {
+      setAviso("La contrasena debe tener al menos 6 caracteres.");
+      return;
+    }
+    if (pass1 !== pass2) {
+      setAviso("Las contrasenas no coinciden.");
+      return;
+    }
+
+    setCargando(true);
+    setAviso("");
+
+    const { data: ok } = await supabase.rpc("crear_password", {
+      tel: telOk,
+      p_password: pass1,
+      p_lada: ladaOk,
+    });
+
+    if (!ok) {
+      setCargando(false);
+      setAviso("No se pudo crear la contrasena. Intenta de nuevo.");
+      return;
+    }
+
+    await entrarCon(pass1);
+  }
+
+  async function entrarCon(clave) {
+    setCargando(true);
+    setAviso("");
+
+    const { data: filas } = await supabase.rpc("verificar_password", {
+      tel: telOk,
+      p_password: clave,
+      p_lada: ladaOk,
+    });
+
+    const cli = filas?.[0];
+
+    if (!cli) {
+      setCargando(false);
+      setAviso("Contrasena incorrecta.");
+      return;
+    }
+
+    setPass1("");
+    setPass2("");
+    setPaso("listo");
+    await cargarBoletos(cli);
+  }
+
+  async function cargarBoletos(cli) {
+    setCargando(true);
+    setCliente(cli);
 
     const { data: bols } = await supabase
       .from("boletos")
@@ -121,6 +200,7 @@ function Contenido() {
       .order("numero");
 
     if (!bols || bols.length === 0) {
+      setCompras([]);
       setAviso(
         `Hola ${cli.nombre}, todavia no tienes boletos apartados. Elige una rifa y aparta los tuyos.`
       );
@@ -128,7 +208,7 @@ function Contenido() {
       return;
     }
 
-    setCliente(cli);
+    setAviso("");
 
     const rifaIds = [...new Set(bols.map((b) => b.rifa_id))];
 
@@ -335,7 +415,10 @@ function Contenido() {
         {!historica && pendiente && c.id && (
           <div className="mt-3 space-y-2">
             {!c.comprobante && <Contador expira={c.expira} />}
-            <SubirComprobante grupo={c} alSubir={() => buscar(telefono)} />
+            <SubirComprobante
+              grupo={c}
+              alSubir={() => cliente && cargarBoletos(cliente)}
+            />
           </div>
         )}
 
@@ -362,39 +445,131 @@ function Contenido() {
         </h1>
       </header>
 
-      <section className="px-4 pt-5">
-        <label className="block text-sm font-semibold text-mezquite mb-2">
-          Tu pais y WhatsApp
-        </label>
-        <div className="flex gap-2">
-          <select
-            value={lada}
-            onChange={(e) => setLada(e.target.value)}
-            className="w-[110px] rounded-xl border border-cuero/30 bg-white px-2 py-3 text-mezquite outline-none focus:border-cuero font-bold"
+      {paso === "telefono" && (
+        <section className="px-4 pt-5">
+          <label className="block text-sm font-semibold text-mezquite mb-2">
+            Tu pais y WhatsApp
+          </label>
+          <div className="flex gap-2">
+            <select
+              value={lada}
+              onChange={(e) => setLada(e.target.value)}
+              className="w-[110px] rounded-xl border border-cuero/30 bg-white px-2 py-3 text-mezquite outline-none focus:border-cuero font-bold"
+            >
+              <option value="52">🇲🇽 +52</option>
+              <option value="1">🇺🇸 +1</option>
+              <option value="502">🇬🇹 +502</option>
+            </select>
+            <input
+              type="tel"
+              inputMode="numeric"
+              value={telefono}
+              onChange={(e) => setTelefono(e.target.value)}
+              placeholder="Tu numero"
+              className="flex-1 rounded-xl border border-cuero/30 bg-white px-4 py-3 text-mezquite outline-none focus:border-cuero"
+            />
+          </div>
+          <button
+            onClick={() => buscar()}
+            disabled={cargando}
+            className="mt-3 w-full rounded-xl bg-cuero px-5 py-3 font-bold text-white transition active:scale-95 disabled:opacity-50"
           >
-            <option value="52">🇲🇽 +52</option>
-            <option value="1">🇺🇸 +1</option>
-            <option value="502">🇬🇹 +502</option>
-          </select>
-          <input
-            type="tel"
-            inputMode="numeric"
-            value={telefono}
-            onChange={(e) => setTelefono(e.target.value)}
-            placeholder="Tu numero"
-            className="flex-1 rounded-xl border border-cuero/30 bg-white px-4 py-3 text-mezquite outline-none focus:border-cuero"
-          />
-        </div>
-        <button
-          onClick={() => buscar()}
-          disabled={cargando}
-          className="mt-3 w-full rounded-xl bg-cuero px-5 py-3 font-bold text-white transition active:scale-95 disabled:opacity-50"
-        >
-          {cargando ? "Buscando..." : "Buscar"}
-        </button>
+            {cargando ? "Buscando..." : "Continuar"}
+          </button>
+        </section>
+      )}
 
-        {aviso && (
-          <div className="mt-3 rounded-xl bg-oro/20 px-4 py-3">
+      {paso === "crear" && (
+        <section className="px-4 pt-5">
+          <div className="rounded-2xl border-2 border-oro bg-white p-4 shadow-sm">
+            <h2 className="text-lg font-bold text-mezquite">
+              Crea tu contrasena
+            </h2>
+            <p className="mt-2 text-sm text-mezquite/70">
+              Es la primera vez que entras. Crea una contrasena para proteger tu
+              historial: asi nadie mas puede ver tus boletos con solo conocer tu
+              numero. La usaras cada vez que entres aqui.
+            </p>
+
+            <input
+              type="password"
+              value={pass1}
+              onChange={(e) => setPass1(e.target.value)}
+              placeholder="Contrasena (minimo 6)"
+              className="mt-4 w-full rounded-xl border border-cuero/30 bg-white px-4 py-3 text-mezquite outline-none focus:border-cuero"
+            />
+            <input
+              type="password"
+              value={pass2}
+              onChange={(e) => setPass2(e.target.value)}
+              placeholder="Repite la contrasena"
+              className="mt-2 w-full rounded-xl border border-cuero/30 bg-white px-4 py-3 text-mezquite outline-none focus:border-cuero"
+            />
+
+            <button
+              onClick={crearPassword}
+              disabled={cargando}
+              className="mt-3 w-full rounded-xl bg-cuero px-5 py-3 font-bold text-white transition active:scale-95 disabled:opacity-50"
+            >
+              {cargando ? "Guardando..." : "Guardar y entrar"}
+            </button>
+
+            <p className="mt-3 text-xs text-mezquite/50">
+              Guardala bien. Si la olvidas, escribenos por WhatsApp y te
+              ayudamos.
+            </p>
+
+            <button
+              onClick={reiniciar}
+              className="mt-3 w-full text-sm font-bold text-cuero underline"
+            >
+              Usar otro numero
+            </button>
+          </div>
+        </section>
+      )}
+
+      {paso === "entrar" && (
+        <section className="px-4 pt-5">
+          <div className="rounded-2xl border border-gray-100 bg-white p-4 shadow-sm">
+            <h2 className="text-lg font-bold text-mezquite">Escribe tu contrasena</h2>
+            <p className="mt-1 text-sm text-mezquite/60">
+              Numero +{ladaOk} {telOk}
+            </p>
+
+            <input
+              type="password"
+              value={pass1}
+              onChange={(e) => setPass1(e.target.value)}
+              placeholder="Tu contrasena"
+              className="mt-4 w-full rounded-xl border border-cuero/30 bg-white px-4 py-3 text-mezquite outline-none focus:border-cuero"
+            />
+
+            <button
+              onClick={() => entrarCon(pass1)}
+              disabled={cargando}
+              className="mt-3 w-full rounded-xl bg-cuero px-5 py-3 font-bold text-white transition active:scale-95 disabled:opacity-50"
+            >
+              {cargando ? "Entrando..." : "Entrar"}
+            </button>
+
+            <p className="mt-3 text-xs text-mezquite/50">
+              Olvidaste tu contrasena? Escribenos por WhatsApp y te ayudamos.
+            </p>
+
+            <button
+              onClick={reiniciar}
+              className="mt-3 w-full text-sm font-bold text-cuero underline"
+            >
+              Usar otro numero
+            </button>
+          </div>
+        </section>
+      )}
+
+      {aviso && (
+        <section className="px-4 pt-3">
+          <div className="rounded-xl bg-oro/20 px-4 py-3">
             <p className="text-sm text-mezquite">{aviso}</p>
             <Link
               href="/"
@@ -403,22 +578,32 @@ function Contenido() {
               Ver rifas activas
             </Link>
           </div>
-        )}
-      </section>
+        </section>
+      )}
 
-      {cliente && (
+      {paso === "listo" && cliente && (
         <section className="px-4 pt-5">
           <div className="rounded-2xl bg-white p-4 shadow-sm">
-            <p className="text-xs text-mezquite/60">Comprador</p>
-            <p className="text-lg font-bold text-mezquite">
-              {cliente.nombre} {cliente.apellidos}
-            </p>
-            <p className="text-sm text-mezquite/70">{cliente.estado}</p>
+            <div className="flex items-start justify-between">
+              <div>
+                <p className="text-xs text-mezquite/60">Comprador</p>
+                <p className="text-lg font-bold text-mezquite">
+                  {cliente.nombre} {cliente.apellidos}
+                </p>
+                <p className="text-sm text-mezquite/70">{cliente.estado}</p>
+              </div>
+              <button
+                onClick={reiniciar}
+                className="rounded-lg border border-cuero px-3 py-1 text-xs font-bold text-cuero transition active:scale-95"
+              >
+                Salir
+              </button>
+            </div>
           </div>
         </section>
       )}
 
-      {cliente && rifaFiltro && compras.length > 0 && (
+      {paso === "listo" && cliente && rifaFiltro && compras.length > 0 && (
         <section className="px-4 pt-3">
           <button
             onClick={() => setSoloEstaRifa(!soloEstaRifa)}
