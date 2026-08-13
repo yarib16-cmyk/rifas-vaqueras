@@ -21,6 +21,12 @@ export default function PanelAdmin() {
   const [avisoBusca, setAvisoBusca] = useState("");
   const [buscando, setBuscando] = useState(false);
 
+  const [telPass, setTelPass] = useState("");
+  const [clientePass, setClientePass] = useState(null);
+  const [avisoPass, setAvisoPass] = useState("");
+  const [buscandoPass, setBuscandoPass] = useState(false);
+  const [borrandoPass, setBorrandoPass] = useState(false);
+
   useEffect(() => {
     supabase.auth.getSession().then(({ data }) => {
       if (!data.session) {
@@ -134,6 +140,61 @@ export default function PanelAdmin() {
       numeros: bols.map((b) => b.numero),
       total: calcularTotal(bols.length, precios),
     });
+  }
+
+  async function buscarClientePass() {
+    const num = telPass.replace(/\D/g, "");
+
+    if (num.length < 8) {
+      setAvisoPass("Escribe el numero completo.");
+      return;
+    }
+
+    setBuscandoPass(true);
+    setAvisoPass("");
+    setClientePass(null);
+
+    const { data } = await supabase
+      .from("clientes")
+      .select("id, nombre, apellidos, estado, telefono, lada, password_creada_en")
+      .eq("telefono", num)
+      .limit(1);
+
+    setBuscandoPass(false);
+
+    if (!data || data.length === 0) {
+      setAvisoPass("No existe ningun cliente con ese numero.");
+      return;
+    }
+
+    setClientePass(data[0]);
+  }
+
+  async function borrarPassword() {
+    if (!clientePass) return;
+
+    if (
+      !confirm(
+        `Borrar la contrasena de ${clientePass.nombre}? Tendra que crear una nueva la proxima vez que entre.`
+      )
+    )
+      return;
+
+    setBorrandoPass(true);
+
+    const { data: ok } = await supabase.rpc("borrar_password", {
+      p_cliente_id: clientePass.id,
+    });
+
+    setBorrandoPass(false);
+
+    if (!ok) {
+      setAvisoPass("No se pudo borrar. Intenta de nuevo.");
+      return;
+    }
+
+    setClientePass({ ...clientePass, password_creada_en: null });
+    setAvisoPass("Contrasena borrada. Avisale que ya puede crear una nueva.");
   }
 
   async function confirmar(grupoId) {
@@ -381,6 +442,76 @@ export default function PanelAdmin() {
           <TarjetaCompra p={resultado} mostrarEstado />
         </section>
       )}
+
+      <section className="px-4 pt-4">
+        <div className="rounded-2xl bg-white p-4">
+          <label className="block text-sm font-semibold text-mezquite">
+            Recuperar contrasena de cliente
+          </label>
+          <p className="mt-1 text-xs text-mezquite/60">
+            Verifica primero que quien pide sea el dueno del numero.
+          </p>
+
+          <div className="mt-2 flex gap-2">
+            <input
+              type="tel"
+              inputMode="numeric"
+              value={telPass}
+              onChange={(e) => setTelPass(e.target.value)}
+              onKeyDown={(e) => e.key === "Enter" && buscarClientePass()}
+              placeholder="Numero de WhatsApp"
+              className="flex-1 rounded-xl border border-cuero/30 px-4 py-3 text-mezquite outline-none focus:border-cuero"
+            />
+            <button
+              onClick={buscarClientePass}
+              disabled={buscandoPass}
+              className="rounded-xl bg-cuero px-5 font-bold text-white transition active:scale-95 disabled:opacity-50"
+            >
+              {buscandoPass ? "..." : "Buscar"}
+            </button>
+          </div>
+
+          {avisoPass && (
+            <p className="mt-3 rounded-lg bg-oro/20 px-3 py-2 text-sm text-mezquite">
+              {avisoPass}
+            </p>
+          )}
+
+          {clientePass && (
+            <div className="mt-3 rounded-xl bg-pergamino/60 p-3">
+              <p className="font-bold text-mezquite">
+                {clientePass.nombre} {clientePass.apellidos}
+              </p>
+              <p className="text-sm text-mezquite/60">{clientePass.estado}</p>
+              <p className="font-mono text-sm text-mezquite/60">
+                +{clientePass.lada} {clientePass.telefono}
+              </p>
+
+              {clientePass.password_creada_en ? (
+                <>
+                  <p className="mt-2 text-xs text-mezquite/60">
+                    Contrasena creada:{" "}
+                    {new Date(clientePass.password_creada_en).toLocaleString(
+                      "es-MX"
+                    )}
+                  </p>
+                  <button
+                    onClick={borrarPassword}
+                    disabled={borrandoPass}
+                    className="mt-3 w-full rounded-xl bg-oxido py-3 text-sm font-bold text-white transition active:scale-95 disabled:opacity-50"
+                  >
+                    {borrandoPass ? "..." : "BORRAR CONTRASENA"}
+                  </button>
+                </>
+              ) : (
+                <p className="mt-2 text-sm font-bold text-pagado">
+                  Sin contrasena. Puede crear una al entrar.
+                </p>
+              )}
+            </div>
+          )}
+        </div>
+      </section>
 
       <section className="px-4 pt-5">
         <label className="block text-sm font-semibold text-mezquite">
