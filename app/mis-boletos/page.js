@@ -15,8 +15,10 @@ function folioTexto(folio) {
 function Contenido() {
   const params = useSearchParams();
   const telInicial = params.get("tel") || "";
+  const ladaInicial = params.get("lada") || "52";
   const rifaFiltro = params.get("rifa") || "";
 
+  const [lada, setLada] = useState(ladaInicial);
   const [telefono, setTelefono] = useState(telInicial);
   const [cliente, setCliente] = useState(null);
   const [compras, setCompras] = useState([]);
@@ -67,11 +69,16 @@ function Contenido() {
     }
   }
 
-  async function buscar(numero) {
-    const limpio = (numero ?? telefono).replace(/\D/g, "");
-
-    if (limpio.length !== 10) {
-      setAviso("Escribe los 10 digitos de tu WhatsApp.");
+  async function buscar(numeroDirecto, ladaDirecta) {
+    const numBusqueda = (numeroDirecto ?? telefono).replace(/\D/g, "");
+    const ladaBusqueda = ladaDirecta ?? lada;
+      
+    if (ladaBusqueda === "52" && numBusqueda.length !== 10) {
+      setAviso("Para Mexico, escribe los 10 digitos.");
+      return;
+    }
+    if (ladaBusqueda !== "52" && numBusqueda.length < 8) {
+      setAviso("Escribe un numero valido.");
       return;
     }
 
@@ -82,13 +89,15 @@ function Contenido() {
 
     await supabase.rpc("liberar_boletos_vencidos");
 
+    // AQUI ESTA EL ARREGLO: Enviamos lada y telefono por separado al buscador
     const { data: clientes } = await supabase.rpc("buscar_cliente", {
-      tel: limpio,
+      tel: numBusqueda,
+      p_lada: ladaBusqueda
     });
     const cli = clientes?.[0];
 
     if (!cli) {
-      setAviso("No encontramos boletos con ese numero.");
+      setAviso("No encontramos boletos con ese numero y pais.");
       setCargando(false);
       return;
     }
@@ -155,8 +164,8 @@ function Contenido() {
   }
 
   useEffect(() => {
-    if (telInicial.length === 10) buscar(telInicial);
-  }, [telInicial]);
+    if (telInicial.length >= 8) buscar(telInicial, ladaInicial);
+  }, [telInicial, ladaInicial]);
 
   const visibles =
     soloEstaRifa && rifaFiltro
@@ -334,26 +343,35 @@ function Contenido() {
       </header>
 
       <section className="px-4 pt-5">
-        <label className="block text-sm font-semibold text-mezquite">
-          Tu numero de WhatsApp
+        <label className="block text-sm font-semibold text-mezquite mb-2">
+          Tu pais y WhatsApp
         </label>
-        <div className="mt-2 flex gap-2">
+        <div className="flex gap-2">
+          <select
+            value={lada}
+            onChange={(e) => setLada(e.target.value)}
+            className="w-[110px] rounded-xl border border-cuero/30 bg-white px-2 py-3 text-mezquite outline-none focus:border-cuero font-bold"
+          >
+            <option value="52">🇲🇽 +52</option>
+            <option value="1">🇺🇸 +1</option>
+            <option value="502">🇬🇹 +502</option>
+          </select>
           <input
             type="tel"
             inputMode="numeric"
             value={telefono}
             onChange={(e) => setTelefono(e.target.value)}
-            placeholder="10 digitos"
+            placeholder="Tu numero"
             className="flex-1 rounded-xl border border-cuero/30 bg-white px-4 py-3 text-mezquite outline-none focus:border-cuero"
           />
-          <button
-            onClick={() => buscar()}
-            disabled={cargando}
-            className="rounded-xl bg-cuero px-5 font-bold text-white transition active:scale-95 disabled:opacity-50"
-          >
-            {cargando ? "..." : "Buscar"}
-          </button>
         </div>
+        <button
+          onClick={() => buscar()}
+          disabled={cargando}
+          className="mt-3 w-full rounded-xl bg-cuero px-5 py-3 font-bold text-white transition active:scale-95 disabled:opacity-50"
+        >
+          {cargando ? "Buscando..." : "Buscar"}
+        </button>
 
         {aviso && (
           <div className="mt-3 rounded-xl bg-oro/20 px-4 py-3">

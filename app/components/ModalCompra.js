@@ -17,6 +17,7 @@ export default function ModalCompra({
   const router = useRouter();
 
   const [paso, setPaso] = useState("telefono");
+  const [lada, setLada] = useState("52");
   const [telefono, setTelefono] = useState("");
   const [nombre, setNombre] = useState("");
   const [apellidos, setApellidos] = useState("");
@@ -29,6 +30,7 @@ export default function ModalCompra({
 
   function reiniciar() {
     setPaso("telefono");
+    setLada("52");
     setTelefono("");
     setNombre("");
     setApellidos("");
@@ -45,15 +47,24 @@ export default function ModalCompra({
   async function buscarCliente() {
     const limpio = telefono.replace(/\D/g, "");
 
-    if (limpio.length !== 10) {
-      setAviso("Escribe los 10 digitos de tu WhatsApp.");
+    if (lada === "52" && limpio.length !== 10) {
+      setAviso("Para Mexico, escribe los 10 digitos de tu WhatsApp.");
+      return;
+    }
+    if (lada !== "52" && limpio.length < 8) {
+      setAviso("Escribe un numero de WhatsApp valido.");
       return;
     }
 
     setCargando(true);
     setAviso("");
 
-    const { data } = await supabase.rpc("buscar_cliente", { tel: limpio });
+    // AQUI ESTA LA MAGIA: Ahora enviamos el numero limpio Y LA LADA para evitar cruces
+    const { data } = await supabase.rpc("buscar_cliente", { 
+      tel: limpio, 
+      p_lada: lada 
+    });
+    
     const encontrado = data?.[0];
 
     if (encontrado) {
@@ -62,6 +73,8 @@ export default function ModalCompra({
       setApellidos(encontrado.apellidos);
       setEstado(encontrado.estado);
       setAviso("Ya te tenemos registrado.");
+    } else {
+      if (lada !== "52") setEstado("Otro pais");
     }
 
     setTelefono(limpio);
@@ -79,16 +92,22 @@ export default function ModalCompra({
     setAviso("");
 
     let id = clienteId;
+    const limpio = telefono.replace(/\D/g, "");
 
     if (!id) {
+      const paisStr = lada === "52" ? "Mexico" : "Extranjero";
+
       const { data, error } = await supabase.rpc("registrar_cliente", {
-        tel: telefono,
+        tel: limpio,
         p_nombre: nombre.trim(),
         p_apellidos: apellidos.trim(),
         p_estado: estado,
+        p_lada: lada,
+        p_pais: paisStr
       });
 
       if (error || !data) {
+        console.error(error);
         setAviso("No se pudo registrar. Intenta de nuevo.");
         setCargando(false);
         return;
@@ -136,7 +155,8 @@ export default function ModalCompra({
     alConfirmar?.();
 
     setTimeout(() => {
-      router.push(`/mis-boletos?tel=${telefono}`);
+      // Mandamos la lada y el telefono a la URL para que Mis Boletos los lea bien
+      router.push(`/mis-boletos?tel=${limpio}&lada=${lada}`);
     }, 1800);
   }
 
@@ -175,17 +195,28 @@ export default function ModalCompra({
 
         {paso === "telefono" && (
           <div>
-            <label className="block text-sm font-semibold text-mezquite">
-              Tu numero de WhatsApp
+            <label className="block text-sm font-semibold text-mezquite mb-2">
+              Tu pais y WhatsApp
             </label>
-            <input
-              type="tel"
-              inputMode="numeric"
-              value={telefono}
-              onChange={(e) => setTelefono(e.target.value)}
-              placeholder="10 digitos"
-              className="mt-2 w-full rounded-xl border border-cuero/30 bg-white px-4 py-4 text-lg text-mezquite outline-none focus:border-cuero"
-            />
+            <div className="flex gap-2">
+              <select
+                value={lada}
+                onChange={(e) => setLada(e.target.value)}
+                className="w-[110px] rounded-xl border border-cuero/30 bg-white px-2 py-3 text-mezquite outline-none focus:border-cuero font-bold"
+              >
+                <option value="52">🇲🇽 +52</option>
+                <option value="1">🇺🇸 +1</option>
+                <option value="502">🇬🇹 +502</option>
+              </select>
+              <input
+                type="tel"
+                inputMode="numeric"
+                value={telefono}
+                onChange={(e) => setTelefono(e.target.value)}
+                placeholder="Tu numero"
+                className="flex-1 w-full rounded-xl border border-cuero/30 bg-white px-4 py-3 text-lg text-mezquite outline-none focus:border-cuero"
+              />
+            </div>
             <button
               onClick={buscarCliente}
               disabled={cargando}
@@ -222,19 +253,22 @@ export default function ModalCompra({
 
             <div>
               <label className="block text-sm font-semibold text-mezquite">
-                Estado
+                Estado / Pais
               </label>
               <select
                 value={estado}
                 onChange={(e) => setEstado(e.target.value)}
                 className="mt-1 w-full rounded-xl border border-cuero/30 bg-white px-4 py-3 text-mezquite outline-none focus:border-cuero"
               >
-                <option value="">Selecciona tu estado</option>
+                <option value="">Selecciona tu ubicacion</option>
                 {ESTADOS_MEXICO.map((e) => (
                   <option key={e} value={e}>
                     {e}
                   </option>
                 ))}
+                {!ESTADOS_MEXICO.includes("Otro pais") && (
+                  <option value="Otro pais">Otro pais</option>
+                )}
               </select>
             </div>
 
