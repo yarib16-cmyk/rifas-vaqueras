@@ -52,8 +52,8 @@ export default function PanelAdmin() {
 
     const { data: bols } = await supabase
       .from("boletos")
-      .select(
-        "numero, grupo_compra, folio_compra, comprobante_url, clientes(nombre, apellidos, estado, telefono)"
+    .select(
+        "numero, grupo_compra, folio_compra, comprobante_url, comprobante_en, clientes(nombre, apellidos, estado, telefono)"
       )
       .eq("rifa_id", rifaId)
       .eq("estado", "apartado")
@@ -73,6 +73,7 @@ export default function PanelAdmin() {
           folioPago: b.folio_compra,
           cliente: b.clientes,
           comprobante: b.comprobante_url,
+          comprobanteEn: b.comprobante_en,
           numeros: [],
         };
       }
@@ -204,6 +205,13 @@ export default function PanelAdmin() {
           <div className="mb-3 rounded-xl bg-oro/20 p-3 text-center text-sm text-mezquite">
             Sin comprobante todavia
           </div>
+        )}
+
+        {p.comprobanteEn && (
+          <p className="mb-2 text-xs text-mezquite/60">
+            Comprobante recibido:{" "}
+            {new Date(p.comprobanteEn).toLocaleString("es-MX")}
+          </p>
         )}
 
         <div className="mb-2 flex items-start justify-between">

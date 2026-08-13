@@ -38,23 +38,7 @@ async function obtenerRifas() {
       const porcentaje = total > 0 ? Math.round((vendidosNum / total) * 100) : 0;
       const restantes = total - vendidosNum;
 
-      let ganador = null;
-      if (rifa.finalizada && rifa.cliente_ganador_id) {
-        const { data: g } = await supabase
-          .from("clientes")
-          .select("nombre, apellidos")
-          .eq("id", rifa.cliente_ganador_id)
-          .maybeSingle();
-
-        if (g) {
-          const ini = (t) =>
-            t
-              .split(" ")
-              .map((p) => p.charAt(0).toUpperCase() + "***")
-              .join(" ");
-          ganador = `${ini(g.nombre)} ${ini(g.apellidos)}`;
-        }
-      }
+     const ganador = rifa.ganador_nombre || null;
 
       return {
         ...rifa,
@@ -364,17 +348,24 @@ export default async function Home() {
         )}
       </section>
 
-      {pasadas.length > 0 && (
-        <section className="px-4 pt-6">
+    {pasadas.length > 0 && (
+        <section className="pt-6">
           <h2
             className="mb-4 text-center text-xl text-cuero"
             style={{ fontFamily: "var(--font-rye)" }}
           >
             YA SORTEADAS
           </h2>
-          {pasadas.map((r) => (
-            <CardSorteada key={r.id} rifa={r} />
-          ))}
+          <div className="flex snap-x snap-mandatory gap-4 overflow-x-auto px-4 pb-4">
+            {pasadas.map((r) => (
+              <div key={r.id} className="w-[78%] shrink-0 snap-center">
+                <CardSorteada rifa={r} />
+              </div>
+            ))}
+          </div>
+          <p className="px-4 text-center text-xs text-mezquite/50">
+            Desliza para ver mas resultados
+          </p>
         </section>
       )}
     </main>

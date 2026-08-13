@@ -15,6 +15,7 @@ const VACIA = {
   activa: true,
   horas_para_pagar: 24,
   opciones_suerte: "1,2,3,4,5",
+  foto_url: "",
 };
 
 const PAQUETES = [
@@ -31,6 +32,7 @@ export default function GestionRifas() {
   const [form, setForm] = useState(VACIA);
   const [precios, setPrecios] = useState([100, 180, 250, 320, 375]);
   const [foto, setFoto] = useState(null);
+  const [vistaPrevia, setVistaPrevia] = useState("");
   const [editandoId, setEditandoId] = useState(null);
   const [guardando, setGuardando] = useState(false);
   const [progreso, setProgreso] = useState("");
@@ -58,6 +60,15 @@ export default function GestionRifas() {
     setForm((f) => ({ ...f, [campo]: valor }));
   }
 
+  function elegirFoto(archivo) {
+    setFoto(archivo);
+    if (archivo) {
+      setVistaPrevia(URL.createObjectURL(archivo));
+    } else {
+      setVistaPrevia("");
+    }
+  }
+
   function cambiarPrecio(i, valor) {
     setPrecios((p) => {
       const nuevo = [...p];
@@ -83,6 +94,8 @@ export default function GestionRifas() {
 
   async function editar(rifa) {
     setEditandoId(rifa.id);
+    setFoto(null);
+    setVistaPrevia("");
     setForm({
       titulo: rifa.titulo,
       premio: rifa.premio,
@@ -93,6 +106,7 @@ export default function GestionRifas() {
       activa: rifa.activa,
       horas_para_pagar: rifa.horas_para_pagar ?? 24,
       opciones_suerte: rifa.opciones_suerte || "1,2,3,4,5",
+      foto_url: rifa.foto_url || "",
     });
 
     const { data } = await supabase
@@ -113,6 +127,7 @@ export default function GestionRifas() {
     setForm(VACIA);
     setPrecios([100, 180, 250, 320, 375]);
     setFoto(null);
+    setVistaPrevia("");
     setAviso("");
     setProgreso("");
   }
@@ -128,6 +143,12 @@ export default function GestionRifas() {
   async function guardar() {
     if (!form.titulo.trim() || !form.premio.trim()) {
       setAviso("El titulo y el premio son obligatorios.");
+      return;
+    }
+
+    if (!foto && !form.foto_url) {
+      setAviso("FALTA LA FOTO DEL PREMIO. Sin foto casi nadie compra.");
+      window.scrollTo({ top: 0, behavior: "smooth" });
       return;
     }
 
@@ -162,10 +183,14 @@ export default function GestionRifas() {
         .from("premios")
         .upload(nombre, foto);
 
-      if (!errFoto) {
-        const { data } = supabase.storage.from("premios").getPublicUrl(nombre);
-        fotoUrl = data.publicUrl;
+      if (errFoto) {
+        setAviso("No se pudo subir la foto. Intenta de nuevo.");
+        setGuardando(false);
+        return;
       }
+
+      const { data } = supabase.storage.from("premios").getPublicUrl(nombre);
+      fotoUrl = data.publicUrl;
     }
 
     const datos = {
@@ -266,6 +291,7 @@ export default function GestionRifas() {
   const totalBoletos =
     Number(form.numero_final) - Number(form.numero_inicial) + 1;
   const digitos = String(form.numero_final).length;
+  const fotoMostrada = vistaPrevia || form.foto_url;
 
   return (
     <main className="min-h-screen pb-12">
@@ -320,15 +346,42 @@ export default function GestionRifas() {
             className="mb-3 mt-1 w-full rounded-xl border border-cuero/30 px-4 py-3 text-mezquite outline-none focus:border-cuero"
           />
 
-          <label className="block text-sm font-semibold text-mezquite">
-            Foto del premio
-          </label>
-          <input
-            type="file"
-            accept="image/*"
-            onChange={(e) => setFoto(e.target.files?.[0] || null)}
-            className="mb-3 mt-1 w-full text-sm text-mezquite"
-          />
+          <div className="mb-4">
+            {fotoMostrada ? (
+              <div className="overflow-hidden rounded-2xl border-2 border-oro">
+                <img
+                  src={fotoMostrada}
+                  alt="Foto del premio"
+                  className="aspect-square w-full object-cover"
+                />
+                <label className="block cursor-pointer bg-oro py-3 text-center text-sm font-bold text-mezquite">
+                  CAMBIAR FOTO
+                  <input
+                    type="file"
+                    accept="image/*"
+                    onChange={(e) => elegirFoto(e.target.files?.[0] || null)}
+                    className="hidden"
+                  />
+                </label>
+              </div>
+            ) : (
+              <label className="block cursor-pointer rounded-2xl border-4 border-dashed border-oro bg-oro/10 p-6 text-center">
+                <span className="block text-4xl">📷</span>
+                <span className="mt-2 block text-base font-bold text-cuero">
+                  SUBE LA FOTO DEL PREMIO
+                </span>
+                <span className="mt-1 block text-xs text-mezquite/60">
+                  Obligatoria. Es lo primero que ve el cliente.
+                </span>
+                <input
+                  type="file"
+                  accept="image/*"
+                  onChange={(e) => elegirFoto(e.target.files?.[0] || null)}
+                  className="hidden"
+                />
+              </label>
+            )}
+          </div>
 
           <label className="block text-sm font-semibold text-mezquite">
             Tamano de la rifa
@@ -369,14 +422,18 @@ export default function GestionRifas() {
           )}
 
           <label className="block text-sm font-semibold text-mezquite">
-            Fecha del sorteo
+            Fecha tentativa del sorteo
           </label>
           <input
             type="date"
             value={form.fecha_sorteo}
             onChange={(e) => cambiar("fecha_sorteo", e.target.value)}
-            className="mb-3 mt-1 w-full rounded-xl border border-cuero/30 px-4 py-3 text-mezquite outline-none focus:border-cuero"
+            className="mt-1 w-full rounded-xl border border-cuero/30 px-4 py-3 text-mezquite outline-none focus:border-cuero"
           />
+          <p className="mb-3 mt-1 text-xs text-mezquite/50">
+            Si no se alcanza el porcentaje minimo pagado, la fecha se puede
+            recorrer.
+          </p>
 
           <label className="block text-sm font-semibold text-mezquite">
             Horas para pagar
@@ -458,7 +515,7 @@ export default function GestionRifas() {
           )}
 
           {aviso && (
-            <p className="mt-3 rounded-lg bg-oro/20 px-3 py-2 text-sm text-mezquite">
+            <p className="mt-3 rounded-lg bg-oxido/20 px-3 py-2 text-sm font-bold text-oxido">
               {aviso}
             </p>
           )}
@@ -507,6 +564,11 @@ export default function GestionRifas() {
                   )}{" "}
                   boletos · {r.numero_inicial} al {r.numero_final}
                 </p>
+                {!r.foto_url && (
+                  <p className="mt-1 text-xs font-bold text-oxido">
+                    SIN FOTO
+                  </p>
+                )}
               </div>
               <span
                 className={`rounded-full px-2 py-1 text-xs font-bold ${

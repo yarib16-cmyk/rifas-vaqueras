@@ -44,7 +44,10 @@ export default function SubirComprobante({ grupo, alSubir }) {
 
     const { error: errorBoletos } = await supabase
       .from("boletos")
-      .update({ comprobante_url: data.publicUrl })
+      .update({
+        comprobante_url: data.publicUrl,
+        comprobante_en: new Date().toISOString(),
+      })
       .eq("grupo_compra", grupo.id);
 
     setSubiendo(false);

@@ -38,20 +38,7 @@ export default async function PaginaRifa({ params }) {
     .eq("rifa_id", id)
     .order("cantidad");
 
-  let ganador = null;
-  if (rifa.finalizada && rifa.cliente_ganador_id) {
-    const { data: g } = await supabase
-      .from("clientes")
-      .select("nombre, apellidos")
-      .eq("id", rifa.cliente_ganador_id)
-      .maybeSingle();
-
-    if (g) {
-      const ini = (t) =>
-        t.split(" ").map((p) => p.charAt(0).toUpperCase() + "***").join(" ");
-      ganador = `${ini(g.nombre)} ${ini(g.apellidos)}`;
-    }
-  }
+  const ganador = rifa.ganador_nombre || null;
 
   const digitos = String(rifa.numero_final).length;
   const total = rifa.numero_final - rifa.numero_inicial + 1;

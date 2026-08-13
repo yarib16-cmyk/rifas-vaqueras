@@ -12,6 +12,17 @@ function folioTexto(folio) {
   return folio ? `No. ${String(folio).padStart(3, "0")}` : "";
 }
 
+function fechaBonita(fecha) {
+  if (!fecha) return "";
+  const meses = [
+    "ene", "feb", "mar", "abr", "may", "jun",
+    "jul", "ago", "sep", "oct", "nov", "dic",
+  ];
+  const d = new Date(fecha + "T00:00:00");
+  if (isNaN(d)) return fecha;
+  return `${d.getDate()} ${meses[d.getMonth()]} ${d.getFullYear()}`;
+}
+
 function Contenido() {
   const params = useSearchParams();
   const telInicial = params.get("tel") || "";
@@ -72,7 +83,7 @@ function Contenido() {
   async function buscar(numeroDirecto, ladaDirecta) {
     const numBusqueda = (numeroDirecto ?? telefono).replace(/\D/g, "");
     const ladaBusqueda = ladaDirecta ?? lada;
-      
+
     if (ladaBusqueda === "52" && numBusqueda.length !== 10) {
       setAviso("Para Mexico, escribe los 10 digitos.");
       return;
@@ -89,7 +100,6 @@ function Contenido() {
 
     await supabase.rpc("liberar_boletos_vencidos");
 
-    // AQUI ESTA EL ARREGLO: Enviamos lada y telefono por separado al buscador
     const { data: clientes } = await supabase.rpc("buscar_cliente", {
       tel: numBusqueda,
       p_lada: ladaBusqueda
@@ -105,7 +115,7 @@ function Contenido() {
     const { data: bols } = await supabase
       .from("boletos")
       .select(
-        "numero, estado, grupo_compra, folio_compra, comprobante_url, expira_en, rifa_id, rifas(titulo, premio, folio, numero_final, finalizada, boleto_ganador, fecha_resultado, sorteo_referencia, numero_completo)"
+        "numero, estado, grupo_compra, folio_compra, comprobante_url, expira_en, rifa_id, rifas(titulo, premio, folio, numero_final, finalizada, boleto_ganador, fecha_sorteo, fecha_resultado, sorteo_referencia, numero_completo)"
       )
       .eq("cliente_id", cli.id)
       .order("numero");
@@ -141,6 +151,7 @@ function Contenido() {
           digitos: String(b.rifas?.numero_final ?? 999).length,
           finalizada: b.rifas?.finalizada ?? false,
           boletoGanador: b.rifas?.boleto_ganador ?? null,
+          fechaSorteo: b.rifas?.fecha_sorteo ?? null,
           fechaResultado: b.rifas?.fecha_resultado ?? null,
           sorteoReferencia: b.rifas?.sorteo_referencia ?? null,
           numeroCompleto: b.rifas?.numero_completo ?? null,
@@ -228,6 +239,15 @@ function Contenido() {
             )}
           </div>
         </div>
+
+        {!historica && c.fechaSorteo && (
+          <p className="mb-2 text-xs text-mezquite/60">
+            Fecha tentativa del sorteo:{" "}
+            <span className="font-bold text-cuero">
+              {fechaBonita(c.fechaSorteo)}
+            </span>
+          </p>
+        )}
 
         <div className="flex flex-wrap gap-2">
           {c.boletos.map((b) => {

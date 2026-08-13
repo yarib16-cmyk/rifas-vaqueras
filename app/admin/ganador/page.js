@@ -82,16 +82,23 @@ export default function ModuloGanador() {
 
     setCargando(true);
 
+    const nombrePublico = `${enmascarar(resultado.clientes.nombre)} ${enmascarar(
+      resultado.clientes.apellidos
+    )}`;
+
     const { error } = await supabase
       .from("rifas")
       .update({
         boleto_ganador: Number(numero),
         cliente_ganador_id: resultado.clientes.id,
+        ganador_nombre: nombrePublico,
         fecha_resultado: fechaResultado,
         sorteo_referencia: referencia.trim() || null,
         numero_completo: numeroCompleto.trim() || null,
         finalizada: true,
         activa: false,
+        en_vivo: false,
+        se_rifa_hoy: false,
       })
       .eq("id", rifaActiva);
 
@@ -135,12 +142,17 @@ export default function ModuloGanador() {
     return "***-***-" + tel.slice(-4);
   }
 
+  function soloDigitos(tel) {
+    return (tel || "").replace(/\D/g, "");
+  }
+
   if (!autorizado) {
     return <div className="p-6 text-mezquite">Verificando...</div>;
   }
 
   const rifa = rifas.find((r) => r.id === rifaActiva);
   const finalizadas = rifas.filter((r) => r.finalizada);
+  const enTransmision = !!rifa?.en_vivo;
 
   return (
     <main className="min-h-screen pb-12">
@@ -155,6 +167,12 @@ export default function ModuloGanador() {
           Volver al panel
         </Link>
       </header>
+
+      {enTransmision && (
+        <div className="bg-oxido px-4 py-2 text-center text-xs font-bold text-white">
+          EN VIVO ACTIVO · datos personales ocultos
+        </div>
+      )}
 
       <section className="px-4 pt-5">
         <div className="rounded-2xl bg-white p-4">
@@ -181,6 +199,7 @@ export default function ModuloGanador() {
             <div className="mb-4 rounded-xl bg-pagado/15 p-3 text-sm text-mezquite">
               <p className="font-bold text-pagado">Ya finalizada</p>
               <p className="mt-1">Boleto ganador: {rifa.boleto_ganador}</p>
+              {rifa.ganador_nombre && <p>Ganador: {rifa.ganador_nombre}</p>}
               {rifa.sorteo_referencia && <p>{rifa.sorteo_referencia}</p>}
               {rifa.numero_completo && (
                 <p>Numero completo: {rifa.numero_completo}</p>
@@ -266,7 +285,11 @@ export default function ModuloGanador() {
               <div>
                 <p className="text-xs text-mezquite/60">Nombre completo</p>
                 <p className="font-bold text-mezquite">
-                  {resultado.clientes.nombre} {resultado.clientes.apellidos}
+                  {enTransmision
+                    ? `${enmascarar(resultado.clientes.nombre)} ${enmascarar(
+                        resultado.clientes.apellidos
+                      )}`
+                    : `${resultado.clientes.nombre} ${resultado.clientes.apellidos}`}
                 </p>
               </div>
 
@@ -275,22 +298,58 @@ export default function ModuloGanador() {
                 <p className="text-mezquite">{resultado.clientes.estado}</p>
               </div>
 
-              <div>
-                <p className="text-xs text-mezquite/60">Telefono</p>
-                <div className="flex items-center gap-3">
-                  <p className="font-mono text-mezquite">
-                    {verTelefono
-                      ? resultado.clientes.telefono
-                      : ocultarTelefono(resultado.clientes.telefono)}
-                  </p>
-                  <button
-                    onClick={() => setVerTelefono(!verTelefono)}
-                    className="rounded-lg border border-cuero px-3 py-1 text-xs font-bold text-cuero"
-                  >
-                    {verTelefono ? "Ocultar" : "Mostrar"}
-                  </button>
+              {!enTransmision && (
+                <div>
+                  <p className="text-xs text-mezquite/60">Telefono</p>
+                  <div className="flex items-center gap-3">
+                    <p className="font-mono text-mezquite">
+                      {verTelefono
+                        ? resultado.clientes.telefono
+                        : ocultarTelefono(resultado.clientes.telefono)}
+                    </p>
+                    <button
+                      onClick={() => setVerTelefono(!verTelefono)}
+                      className="rounded-lg border border-cuero px-3 py-1 text-xs font-bold text-cuero"
+                    >
+                      {verTelefono ? "Ocultar" : "Mostrar"}
+                    </button>
+                  </div>
+
+                  <div className="mt-2 flex gap-2">
+                    <button
+                      onClick={() =>
+                        window.open(
+                          `https://wa.me/${soloDigitos(
+                            resultado.clientes.telefono
+                          )}`,
+                          "_blank"
+                        )
+                      }
+                      className="flex-1 rounded-xl bg-pagado py-3 text-sm font-bold text-white transition active:scale-95"
+                    >
+                      WHATSAPP
+                    </button>
+                    <button
+                      onClick={() =>
+                        window.open(
+                          `tel:${soloDigitos(resultado.clientes.telefono)}`,
+                          "_self"
+                        )
+                      }
+                      className="flex-1 rounded-xl border-2 border-cuero py-3 text-sm font-bold text-cuero transition active:scale-95"
+                    >
+                      LLAMAR
+                    </button>
+                  </div>
                 </div>
-              </div>
+              )}
+
+              {enTransmision && (
+                <p className="rounded-lg bg-oxido/15 px-3 py-2 text-xs font-bold text-oxido">
+                  Apaga EN VIVO en Cierre de ventas para ver el telefono y
+                  contactar al ganador.
+                </p>
+              )}
 
               <div>
                 <p className="text-xs text-mezquite/60">Estado del boleto</p>
@@ -342,6 +401,9 @@ export default function ModuloGanador() {
               <p className="text-sm text-mezquite/60">
                 Boleto ganador: {r.boleto_ganador ?? "sin registrar"}
               </p>
+              {r.ganador_nombre && (
+                <p className="text-sm text-mezquite/60">{r.ganador_nombre}</p>
+              )}
               <button
                 onClick={() => borrarRifa(r.id, r.titulo)}
                 className="mt-3 w-full rounded-xl border border-oxido py-2 text-sm font-bold text-oxido"
