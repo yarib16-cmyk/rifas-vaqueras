@@ -197,7 +197,24 @@ export default function PanelAdmin() {
     setAvisoPass("Contrasena borrada. Avisale que ya puede crear una nueva.");
   }
 
-  async function confirmar(grupoId) {
+async function confirmar(grupoId) {
+    const g =
+      pendientes.find((p) => p.id === grupoId) ||
+      (resultado && resultado.id === grupoId ? resultado : null);
+
+    const nombre = g?.cliente
+      ? `${g.cliente.nombre} ${g.cliente.apellidos}`
+      : "este cliente";
+    const monto = g?.total != null ? `$${g.total}` : "";
+    const folio = g?.folioPago ? `folio ${g.folioPago}` : "";
+
+    if (
+      !confirm(
+        `Confirmar el pago de ${nombre}?\n${folio} ${monto}\n\nRevisa que el deposito ya este en tu cuenta. Esto no se puede deshacer.`
+      )
+    )
+      return;
+
     setProcesando(grupoId);
 
     await supabase

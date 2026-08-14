@@ -45,6 +45,9 @@ function Contenido() {
   const [cargando, setCargando] = useState(false);
   const [aviso, setAviso] = useState("");
   const [copiado, setCopiado] = useState("");
+const [mostrarBorrar, setMostrarBorrar] = useState(false);
+  const [passBorrar, setPassBorrar] = useState("");
+  const [borrando, setBorrando] = useState(false);
 
   useEffect(() => {
     supabase
@@ -87,13 +90,56 @@ function Contenido() {
     }
   }
 
-  function reiniciar() {
+ function reiniciar() {
     setPaso("telefono");
     setPass1("");
     setPass2("");
     setCliente(null);
     setCompras([]);
     setAviso("");
+    setMostrarBorrar(false);
+    setPassBorrar("");
+  }
+
+  async function borrarCuenta() {
+    if (!cliente) return;
+
+    if (
+      !confirm(
+        "Seguro que quieres borrar tu cuenta? Esta accion no se puede deshacer."
+      )
+    )
+      return;
+
+    setBorrando(true);
+    setAviso("");
+
+    const { data: res } = await supabase.rpc("borrar_mi_cuenta", {
+      p_cliente_id: cliente.id,
+      p_password: passBorrar,
+    });
+
+    setBorrando(false);
+
+    if (res === "password") {
+      setAviso("Contrasena incorrecta.");
+      return;
+    }
+
+    if (res === "activos") {
+      setAviso(
+        "Tienes boletos pagados en una rifa que aun no se sortea. Espera al sorteo para poder borrar tu cuenta."
+      );
+      return;
+    }
+
+    if (res !== "ok") {
+      setAviso("No se pudo borrar la cuenta. Intenta de nuevo.");
+      return;
+    }
+
+    reiniciar();
+    setAviso("Tu cuenta fue borrada. Gracias por participar.");
   }
 
   async function buscar(numeroDirecto, ladaDirecta) {
@@ -706,7 +752,7 @@ function Contenido() {
         </section>
       )}
 
-      {sorteadas.length > 0 && (
+   {sorteadas.length > 0 && (
         <section className="px-4 pt-6">
           <h2 className="mb-3 text-lg font-bold text-mezquite/70">
             Rifas ya sorteadas
@@ -714,6 +760,58 @@ function Contenido() {
           {sorteadas.map((c, i) => (
             <TarjetaCompra key={c.id || i} c={c} i={i} historica={true} />
           ))}
+        </section>
+      )}
+
+      {paso === "listo" && cliente && (
+        <section className="px-4 pt-8">
+          {!mostrarBorrar ? (
+            <button
+              onClick={() => setMostrarBorrar(true)}
+              className="w-full text-center text-xs text-mezquite/40 underline"
+            >
+              Borrar mi cuenta
+            </button>
+          ) : (
+            <div className="rounded-2xl border border-oxido/40 bg-white p-4">
+              <h2 className="font-bold text-oxido">Borrar mi cuenta</h2>
+              <p className="mt-2 text-sm text-mezquite/70">
+                Se borraran tus datos personales. Si tienes boletos apartados
+                sin pagar, se liberaran. No se puede deshacer.
+              </p>
+
+              <input
+                type="password"
+                value={passBorrar}
+                onChange={(e) => setPassBorrar(e.target.value)}
+                placeholder="Escribe tu contrasena"
+                className="mt-3 w-full rounded-xl border border-cuero/30 bg-white px-4 py-3 text-mezquite outline-none focus:border-cuero"
+              />
+              {aviso && (
+                <p className="mt-3 rounded-lg bg-oxido/15 px-3 py-2 text-sm font-semibold text-oxido">
+                  {aviso}
+                </p>
+              )}
+
+              <button
+                onClick={borrarCuenta}
+                disabled={borrando}
+                className="mt-3 w-full rounded-xl bg-oxido py-3 text-sm font-bold text-white transition active:scale-95 disabled:opacity-50"
+              >
+                {borrando ? "Borrando..." : "BORRAR MI CUENTA"}
+              </button>
+
+              <button
+                onClick={() => {
+                  setMostrarBorrar(false);
+                  setPassBorrar("");
+                }}
+                className="mt-3 w-full text-sm font-bold text-cuero underline"
+              >
+                Cancelar
+              </button>
+            </div>
+          )}
         </section>
       )}
     </main>
