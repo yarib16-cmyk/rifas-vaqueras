@@ -13,6 +13,9 @@ export default async function PieSitio() {
   return (
     <footer className="mt-10 bg-mezquite px-4 py-6">
       <div className="flex flex-wrap justify-center gap-x-4 gap-y-2 text-center">
+        <Link href="/ganadores" className="text-xs text-oro underline">
+          Ganadores
+        </Link>
         <Link href="/faq" className="text-xs text-oro underline">
           Preguntas frecuentes
         </Link>

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabase";
 import { ESTADOS_MEXICO } from "@/lib/estados";
@@ -25,7 +25,19 @@ export default function ModalCompra({
   const [clienteId, setClienteId] = useState(null);
   const [cargando, setCargando] = useState(false);
   const [aviso, setAviso] = useState("");
+const [horasPlazo, setHorasPlazo] = useState(24);
 
+  useEffect(() => {
+    if (!abierto || !rifaId) return;
+    supabase
+      .from("rifas")
+      .select("horas_para_pagar")
+      .eq("id", rifaId)
+      .single()
+      .then(({ data }) => {
+        if (data?.horas_para_pagar) setHorasPlazo(data.horas_para_pagar);
+      });
+  }, [abierto, rifaId]);
   if (!abierto) return null;
 
   function reiniciar() {
@@ -271,7 +283,17 @@ export default function ModalCompra({
                 )}
               </select>
             </div>
-
+<div className="rounded-xl border-2 border-apartado bg-apartado/10 p-3">
+              <p className="text-sm font-bold text-mezquite">
+                Tienes {horasPlazo} horas para pagar
+              </p>
+              <p className="mt-1 text-xs leading-relaxed text-mezquite/70">
+                Al apartar, tus numeros se guardan solo por {horasPlazo} horas.
+                Haz tu transferencia y sube la foto del comprobante dentro de
+                ese plazo. Si no lo haces, los numeros se liberan para otras
+                personas.
+              </p>
+            </div>
             <button
               onClick={confirmar}
               disabled={cargando}
@@ -287,8 +309,8 @@ export default function ModalCompra({
             <p className="text-lg font-bold text-pagado">
               Listo, tus boletos quedaron apartados
             </p>
-            <p className="mt-2 text-sm text-mezquite/70">
-              Tienes 24 horas para pagar y subir tu comprobante.
+          <p className="mt-2 text-sm text-mezquite/70">
+              Tienes {horasPlazo} horas para pagar y subir tu comprobante.
             </p>
             <p className="mt-1 text-xs text-mezquite/50">
               Te llevamos a tus boletos...
