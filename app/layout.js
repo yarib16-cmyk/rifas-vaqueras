@@ -1,5 +1,8 @@
 import { Rye, Inter } from "next/font/google";
 import "./globals.css";
+import PieSitio from "@/app/components/PieSitio";
+import PieCondicional from "@/app/components/PieCondicional";
+import WhatsAppFlotante from "@/app/components/WhatsAppFlotante";
 
 const rye = Rye({
   weight: "400",
@@ -23,8 +26,12 @@ export default function RootLayout({ children }) {
       <body
         className={`${rye.variable} ${inter.variable} bg-mezquite/20 font-sans`}
       >
-        <div className="mx-auto min-h-screen max-w-md bg-pergamino shadow-2xl">
-          {children}
+        <div className="mx-auto flex min-h-screen max-w-md flex-col bg-pergamino shadow-2xl">
+          <div className="flex-1">{children}</div>
+          <PieCondicional>
+            <PieSitio />
+            <WhatsAppFlotante />
+          </PieCondicional>
         </div>
       </body>
     </html>
