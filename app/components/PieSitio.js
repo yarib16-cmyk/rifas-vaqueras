@@ -43,6 +43,7 @@ export default async function PieSitio() {
       <p className="mt-4 text-center text-[10px] text-pergamino/40">
         Rifas Vaqueras
       </p>
+      <div className="h-20" />
     </footer>
   );
 }

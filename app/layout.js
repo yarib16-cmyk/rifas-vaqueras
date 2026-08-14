@@ -3,6 +3,7 @@ import "./globals.css";
 import PieSitio from "@/app/components/PieSitio";
 import PieCondicional from "@/app/components/PieCondicional";
 import WhatsAppFlotante from "@/app/components/WhatsAppFlotante";
+import BotonMisBoletos from "@/app/components/BotonMisBoletos";
 
 const rye = Rye({
   weight: "400",
@@ -30,7 +31,8 @@ export default function RootLayout({ children }) {
           <div className="flex-1">{children}</div>
           <PieCondicional>
             <PieSitio />
-            <WhatsAppFlotante />
+      <WhatsAppFlotante />
+            <BotonMisBoletos />
           </PieCondicional>
         </div>
       </body>
