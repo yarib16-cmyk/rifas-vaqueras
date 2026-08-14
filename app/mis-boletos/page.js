@@ -337,6 +337,28 @@ const [mostrarBorrar, setMostrarBorrar] = useState(false);
     const gano =
       c.boletoGanador !== null &&
       c.boletos.some((b) => b.numero === c.boletoGanador);
+      let estadoTitulo = "";
+    let estadoTexto = "";
+    let estadoClase = "";
+
+    if (!historica) {
+      if (!pendiente) {
+        estadoTitulo = "PAGO CONFIRMADO";
+        estadoTexto =
+          "Ya estas participando. Tus numeros estan asegurados, no tienes que hacer nada mas.";
+        estadoClase = "border-pagado bg-pagado/10 text-pagado";
+      } else if (c.comprobante) {
+        estadoTitulo = "COMPROBANTE RECIBIDO";
+        estadoTexto =
+          "Estamos revisando tu pago. En cuanto lo confirmemos veras el aviso aqui mismo. Tus numeros siguen apartados mientras tanto.";
+        estadoClase = "border-oro bg-oro/15 text-mezquite";
+      } else {
+        estadoTitulo = "FALTA TU PAGO";
+        estadoTexto =
+          "Haz tu transferencia y sube la foto del comprobante aqui abajo. Si no lo haces a tiempo, tus numeros se liberan.";
+        estadoClase = "border-apartado bg-apartado/10 text-mezquite";
+      }
+    }
 
     return (
       <div className="mb-4 rounded-2xl border border-gray-100 bg-white p-4 shadow-sm">
@@ -373,6 +395,14 @@ const [mostrarBorrar, setMostrarBorrar] = useState(false);
               {fechaBonita(c.fechaSorteo)}
             </span>
           </p>
+        )}
+        {estadoTitulo && (
+          <div className={`mb-3 rounded-xl border-2 p-3 ${estadoClase}`}>
+            <p className="text-sm font-bold">{estadoTitulo}</p>
+            <p className="mt-1 text-xs leading-relaxed opacity-90">
+              {estadoTexto}
+            </p>
+          </div>
         )}
 
         <div className="flex flex-wrap gap-2">
@@ -466,12 +496,6 @@ const [mostrarBorrar, setMostrarBorrar] = useState(false);
               alSubir={() => cliente && cargarBoletos(cliente)}
             />
           </div>
-        )}
-
-        {!historica && !pendiente && (
-          <p className="mt-3 text-sm font-bold text-pagado">
-            Boletos confirmados
-          </p>
         )}
       </div>
     );
