@@ -405,6 +405,9 @@ async function confirmar(grupoId) {
           >
             Configuracion
           </Link>
+          <Link href="/admin/paginas" className="text-xs text-oro underline">
+            Paginas
+          </Link>
           <Link href="/" className="text-xs text-pergamino/60">
             Ver sitio
           </Link>
