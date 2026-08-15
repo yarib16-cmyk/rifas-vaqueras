@@ -472,6 +472,9 @@ async function confirmar(grupoId) {
           </button>
         </div>
         <div className="mt-2 flex flex-wrap gap-3">
+          <Link href="/admin/resumen" className="text-xs text-oro underline">
+            Resumen
+          </Link>
           <Link href="/admin/rifas" className="text-xs text-oro underline">
             Gestionar rifas
           </Link>
