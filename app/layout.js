@@ -19,6 +19,10 @@ const inter = Inter({
 export const metadata = {
   title: "Rifas Vaqueras",
   description: "Rifas con sangre vaquera y corazon ranchero",
+  icons: {
+    icon: "/icono.png",
+    apple: "/icono.png",
+  },
 };
 
 export default function RootLayout({ children }) {
