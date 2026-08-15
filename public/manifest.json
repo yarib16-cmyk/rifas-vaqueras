@@ -1,0 +1,24 @@
+{
+  "name": "Rifas Vaqueras",
+  "short_name": "Rifas Vaqueras",
+  "description": "Rifas con sangre vaquera y corazon ranchero",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#F3E9D8",
+  "theme_color": "#3E2A1B",
+  "orientation": "portrait",
+  "icons": [
+    {
+      "src": "/icono.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icono.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

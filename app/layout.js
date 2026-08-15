@@ -23,6 +23,12 @@ export const metadata = {
     icon: "/icono.png",
     apple: "/icono.png",
   },
+  manifest: "/manifest.json",
+  appleWebApp: {
+    capable: true,
+    statusBarStyle: "default",
+    title: "Rifas Vaqueras",
+  },
   openGraph: {
     title: "Rifas Vaqueras",
     description: "Rifas con sangre vaquera y corazon ranchero",
@@ -38,7 +44,9 @@ export const metadata = {
     ],
   },
 };
-
+export const viewport = {
+  themeColor: "#3E2A1B",
+};
 export default function RootLayout({ children }) {
   return (
     <html lang="es">
