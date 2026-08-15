@@ -17,8 +17,9 @@ export default function GrillaBoletos({
   precios,
   digitos,
   rifaId,
-  cerrada = false,
+ cerrada = false,
   opcionesSuerte = "1,2,3,4,5",
+  maxCompra = 15,
 }) {
   const OPCIONES = opcionesSuerte
     .split(",")
@@ -59,17 +60,35 @@ export default function GrillaBoletos({
     ? filtrados.slice(pagina * POR_PAGINA, (pagina + 1) * POR_PAGINA)
     : filtrados.slice(0, buscando ? 300 : POR_PAGINA);
 
-  function alternar(numero, estado) {
+ function alternar(numero, estado) {
     if (cerrada || estado !== "disponible") return;
 
-    setSeleccionados((prev) =>
-      prev.includes(numero)
-        ? prev.filter((n) => n !== numero)
-        : [...prev, numero]
-    );
+    setSeleccionados((prev) => {
+      if (prev.includes(numero)) {
+        setAvisoSuerte("");
+        return prev.filter((n) => n !== numero);
+      }
+
+      if (prev.length >= maxCompra) {
+        setAvisoSuerte(
+          `Puedes apartar maximo ${maxCompra} boletos por compra.`
+        );
+        return prev;
+      }
+
+      setAvisoSuerte("");
+      return [...prev, numero];
+    });
   }
 
-  function tirarSuerte(cuantos) {
+ function tirarSuerte(cuantos) {
+    if (cuantos > maxCompra) {
+      setAvisoSuerte(
+        `Puedes apartar maximo ${maxCompra} boletos por compra.`
+      );
+      return;
+    }
+
     const libres = (boletos || [])
       .filter((b) => b.estado === "disponible")
       .map((b) => b.numero);
@@ -190,6 +209,12 @@ export default function GrillaBoletos({
         </div>
       </div>
 
+{avisoSuerte && seleccionados.length >= maxCompra && (
+        <p className="mb-3 rounded-xl border-2 border-oro bg-oro/20 px-3 py-2 text-center text-sm font-bold text-mezquite">
+          {avisoSuerte}
+        </p>
+      )}
+      
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2 text-xs">
         <div className="flex gap-3">
           <span className="flex items-center gap-1">
@@ -268,10 +293,13 @@ export default function GrillaBoletos({
       {!cerrada && seleccionados.length > 0 && (
         <div className="fixed inset-x-0 bottom-0 z-40">
           <div className="mx-auto max-w-md border-t-2 border-oro bg-mezquite px-4 py-3">
-            <div className="mb-2 flex items-center justify-between text-pergamino">
+          <div className="mb-2 flex items-center justify-between text-pergamino">
               <span className="text-sm">
                 {seleccionados.length}{" "}
                 {seleccionados.length === 1 ? "boleto" : "boletos"}
+                {seleccionados.length >= maxCompra && (
+                  <span className="ml-1 text-xs text-oro">(maximo)</span>
+                )}
               </span>
               <span className="text-xl font-bold text-oro">${total}</span>
             </div>

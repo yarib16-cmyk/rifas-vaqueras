@@ -13,7 +13,8 @@ const VACIA = {
   numero_final: 999,
   fecha_sorteo: "",
   activa: true,
-  horas_para_pagar: 24,
+horas_para_pagar: 24,
+  max_boletos_compra: 15,
   opciones_suerte: "1,2,3,4,5",
   foto_url: "",
 };
@@ -104,7 +105,8 @@ export default function GestionRifas() {
       numero_final: rifa.numero_final,
       fecha_sorteo: rifa.fecha_sorteo || "",
       activa: rifa.activa,
-      horas_para_pagar: rifa.horas_para_pagar ?? 24,
+   horas_para_pagar: rifa.horas_para_pagar ?? 24,
+      max_boletos_compra: rifa.max_boletos_compra ?? 15,
       opciones_suerte: rifa.opciones_suerte || "1,2,3,4,5",
       foto_url: rifa.foto_url || "",
     });
@@ -201,7 +203,8 @@ export default function GestionRifas() {
       numero_final: fin,
       fecha_sorteo: form.fecha_sorteo || null,
       activa: form.activa,
-      horas_para_pagar: Number(form.horas_para_pagar) || 24,
+     horas_para_pagar: Number(form.horas_para_pagar) || 24,
+      max_boletos_compra: Number(form.max_boletos_compra) || 15,
       opciones_suerte: ops.join(","),
     };
 
@@ -445,6 +448,20 @@ export default function GestionRifas() {
             className="mb-3 mt-1 w-full rounded-xl border border-cuero/30 px-4 py-3 text-mezquite outline-none focus:border-cuero"
           />
 
+<label className="block text-sm font-semibold text-mezquite">
+            Maximo de boletos por compra
+          </label>
+          <input
+            type="number"
+            min="1"
+            value={form.max_boletos_compra}
+            onChange={(e) => cambiar("max_boletos_compra", e.target.value)}
+            className="mt-1 w-full rounded-xl border border-cuero/30 px-4 py-3 text-mezquite outline-none focus:border-cuero"
+          />
+          <p className="mb-3 mt-1 text-xs text-mezquite/50">
+            Evita que una persona aparte muchos numeros y no pague.
+          </p>
+          
           <label className="mb-4 flex items-center gap-2">
             <input
               type="checkbox"

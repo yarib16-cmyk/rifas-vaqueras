@@ -318,8 +318,9 @@ export default async function PaginaRifa({ params }) {
           precios={precios}
           digitos={digitos}
           rifaId={id}
-          cerrada={cerrada}
+         cerrada={cerrada}
           opcionesSuerte={rifa.opciones_suerte || "1,2,3,4,5"}
+          maxCompra={rifa.max_boletos_compra ?? 15}
         />
       </section>
     </main>
