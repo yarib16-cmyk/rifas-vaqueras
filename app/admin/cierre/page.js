@@ -73,7 +73,22 @@ export default function CierreVentas() {
     setGuardando(null);
   }
 
-  async function cambiarMinimo(rifa, valor) {
+ function escribirMinimo(rifa, texto) {
+    setRifas((prev) =>
+      prev.map((r) =>
+        r.id === rifa.id ? { ...r, porcentaje_minimo: texto } : r
+      )
+    );
+  }
+
+  async function guardarMinimo(rifa) {
+    const valor = parseInt(rifa.porcentaje_minimo, 10);
+
+    if (isNaN(valor) || valor < 1 || valor > 100) {
+      alert("Escribe un numero del 1 al 100.");
+      return;
+    }
+
     setGuardando(rifa.id + "min");
 
     await supabase
@@ -172,24 +187,36 @@ export default function CierreVentas() {
 
               <div className="mt-3">
                 <p className="text-xs font-semibold text-mezquite/70">
-                  Porcentaje minimo
+                  Porcentaje minimo para sortear
                 </p>
-                <div className="mt-1 flex gap-2">
-                  {[85, 90, 95].map((v) => (
+
+                {pagados > 0 ? (
+                  <div className="mt-1 rounded-xl bg-pergamino/60 p-3">
+                    <p className="text-lg font-bold text-mezquite">{minimo}%</p>
+                    <p className="mt-1 text-xs text-mezquite/60">
+                      Ya hay boletos pagados, este porcentaje quedo fijo. Es la
+                      regla que vieron tus clientes al comprar.
+                    </p>
+                  </div>
+                ) : (
+                  <div className="mt-1 flex gap-2">
+                    <input
+                      type="number"
+                      min="1"
+                      max="100"
+                      value={r.porcentaje_minimo ?? 90}
+                      onChange={(e) => escribirMinimo(r, e.target.value)}
+                      className="w-24 rounded-xl border border-cuero/30 px-3 py-2 text-center font-bold text-mezquite outline-none focus:border-cuero"
+                    />
                     <button
-                      key={v}
-                      onClick={() => cambiarMinimo(r, v)}
+                      onClick={() => guardarMinimo(r)}
                       disabled={guardando === r.id + "min"}
-                      className={`flex-1 rounded-xl py-2 text-sm font-bold transition active:scale-95 ${
-                        minimo === v
-                          ? "bg-cuero text-white"
-                          : "border border-cuero/30 text-cuero"
-                      }`}
+                      className="flex-1 rounded-xl bg-cuero py-2 text-sm font-bold text-white transition active:scale-95 disabled:opacity-50"
                     >
-                      {v}%
+                      {guardando === r.id + "min" ? "..." : "GUARDAR"}
                     </button>
-                  ))}
-                </div>
+                  </div>
+                )}
               </div>
 
               <div className="mt-3 grid grid-cols-3 gap-2">

@@ -46,6 +46,8 @@ export default async function PaginaRifa({ params }) {
     .length;
   const pagados = (boletos || []).filter((b) => b.estado === "pagado").length;
   const porcentaje = total > 0 ? Math.round((vendidos / total) * 100) : 0;
+  const porcentajePago = total > 0 ? Math.round((pagados / total) * 100) : 0;
+  const minimo = rifa.porcentaje_minimo ?? 90;
 
   const cerrada =
     !rifa.activa || ventasCerradas(rifa, pagados);
@@ -190,20 +192,29 @@ export default async function PaginaRifa({ params }) {
         </section>
       )}
 
-      <section className="px-4 pt-5">
+   <section className="px-4 pt-5">
         <div className="rounded-2xl bg-white p-4">
           <div className="mb-1 flex justify-between text-xs font-semibold text-mezquite/70">
             <span>
-              {vendidos} de {total} boletos
+              {pagados} de {total} boletos pagados
             </span>
-            <span>{porcentaje}%</span>
+            <span>{porcentajePago}%</span>
           </div>
           <div className="h-2.5 w-full overflow-hidden rounded-full bg-disponible">
             <div
               className="h-full rounded-full bg-oro"
-              style={{ width: `${porcentaje}%` }}
+              style={{ width: `${porcentajePago}%` }}
             />
           </div>
+
+          {!rifa.finalizada && (
+            <p className="mt-3 border-t border-pergamino pt-3 text-xs leading-relaxed text-mezquite/70">
+              El sorteo se realiza cuando se pague al menos el{" "}
+              <span className="font-bold text-cuero">{minimo}%</span> de los
+              boletos. Si en la fecha marcada no se alcanza, la fecha se
+              recorre y se anuncia la nueva.
+            </p>
+          )}
         </div>
       </section>
 

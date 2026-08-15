@@ -37,6 +37,8 @@ async function obtenerRifas() {
       const vendidosNum = vendidos || 0;
       const porcentaje = total > 0 ? Math.round((vendidosNum / total) * 100) : 0;
       const restantes = total - vendidosNum;
+      const porcentajePago =
+        total > 0 ? Math.round(((pagados || 0) / total) * 100) : 0;
 
      const ganador = rifa.ganador_nombre || null;
 
@@ -46,7 +48,8 @@ async function obtenerRifas() {
         vendidos: vendidosNum,
         pagados: pagados || 0,
         total,
-        porcentaje,
+      porcentaje,
+        porcentajePago,
         restantes,
         ganador,
         cerrada: ventasCerradas(rifa, pagados || 0),
@@ -189,8 +192,8 @@ function CardActiva({ rifa }) {
                 ? `Quedan ${rifa.restantes} boletos`
                 : "Agotada"}
             </span>
-            <span className="text-xs font-semibold text-mezquite/60">
-              {rifa.porcentaje}%
+      <span className="text-xs font-semibold text-mezquite/60">
+              {rifa.porcentajePago}% pagado
             </span>
           </div>
           <div className="h-2.5 w-full overflow-hidden rounded-full bg-disponible">
@@ -198,7 +201,7 @@ function CardActiva({ rifa }) {
               className={`h-full rounded-full transition-all ${
                 casiAgotada ? "bg-oxido" : "bg-oro"
               }`}
-              style={{ width: `${rifa.porcentaje}%` }}
+              style={{ width: `${rifa.porcentajePago}%` }}
             />
           </div>
         </div>
