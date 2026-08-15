@@ -250,6 +250,33 @@ async function confirmar(grupoId) {
     cargarPendientes(rifaActiva);
   }
 
+  async function revertirPago(grupoId) {
+    const g =
+      resultado && resultado.id === grupoId ? resultado : null;
+
+    const nombre = g?.cliente
+      ? `${g.cliente.nombre} ${g.cliente.apellidos}`
+      : "este cliente";
+
+    if (
+      !confirm(
+        `Revertir el pago de ${nombre}?\n\nLos boletos regresan a APARTADO. Usalo solo si confirmaste por error.`
+      )
+    )
+      return;
+
+    setProcesando(grupoId);
+
+    await supabase
+      .from("boletos")
+      .update({ estado: "apartado", pagado_en: null })
+      .eq("grupo_compra", grupoId);
+
+    setProcesando(null);
+    cargarPendientes(rifaActiva);
+    if (resultado && resultado.id === grupoId) buscarFolio();
+  }
+
   async function salir() {
     await supabase.auth.signOut();
     router.push("/admin");
@@ -347,6 +374,16 @@ async function confirmar(grupoId) {
           </p>
         )}
 
+{p.estado === "pagado" && (
+          <button
+            onClick={() => revertirPago(p.id)}
+            disabled={procesando === p.id}
+            className="mt-3 w-full rounded-xl border border-oxido py-2 text-xs font-bold text-oxido transition active:scale-95 disabled:opacity-50"
+          >
+            {procesando === p.id ? "..." : "REVERTIR PAGO (confirme por error)"}
+          </button>
+        )}
+        
         {p.estado !== "pagado" && (
           <div className="mt-3 flex gap-2">
             <button
