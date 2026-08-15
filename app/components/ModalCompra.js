@@ -208,18 +208,12 @@ const [horasPlazo, setHorasPlazo] = useState(24);
         {paso === "telefono" && (
           <div>
             <label className="block text-sm font-semibold text-mezquite mb-2">
-              Tu pais y WhatsApp
+              Tu WhatsApp
             </label>
             <div className="flex gap-2">
-              <select
-                value={lada}
-                onChange={(e) => setLada(e.target.value)}
-                className="w-[110px] rounded-xl border border-cuero/30 bg-white px-2 py-3 text-mezquite outline-none focus:border-cuero font-bold"
-              >
-                <option value="52">🇲🇽 +52</option>
-                <option value="1">🇺🇸 +1</option>
-                <option value="502">🇬🇹 +502</option>
-              </select>
+              <span className="flex w-[70px] items-center justify-center rounded-xl border border-cuero/30 bg-white font-bold text-mezquite">
+                +52
+              </span>
               <input
                 type="tel"
                 inputMode="numeric"
@@ -265,22 +259,19 @@ const [horasPlazo, setHorasPlazo] = useState(24);
 
             <div>
               <label className="block text-sm font-semibold text-mezquite">
-                Estado / Pais
+                Estado
               </label>
               <select
                 value={estado}
                 onChange={(e) => setEstado(e.target.value)}
                 className="mt-1 w-full rounded-xl border border-cuero/30 bg-white px-4 py-3 text-mezquite outline-none focus:border-cuero"
               >
-                <option value="">Selecciona tu ubicacion</option>
+               <option value="">Selecciona tu estado</option>
                 {ESTADOS_MEXICO.map((e) => (
                   <option key={e} value={e}>
                     {e}
                   </option>
                 ))}
-                {!ESTADOS_MEXICO.includes("Otro pais") && (
-                  <option value="Otro pais">Otro pais</option>
-                )}
               </select>
             </div>
 <div className="rounded-xl border-2 border-apartado bg-apartado/10 p-3">

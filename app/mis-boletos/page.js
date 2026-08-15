@@ -517,19 +517,13 @@ const [mostrarBorrar, setMostrarBorrar] = useState(false);
 
       {paso === "telefono" && (
         <section className="px-4 pt-5">
-          <label className="block text-sm font-semibold text-mezquite mb-2">
-            Tu pais y WhatsApp
+        <label className="block text-sm font-semibold text-mezquite mb-2">
+            Tu WhatsApp
           </label>
           <div className="flex gap-2">
-            <select
-              value={lada}
-              onChange={(e) => setLada(e.target.value)}
-              className="w-[110px] rounded-xl border border-cuero/30 bg-white px-2 py-3 text-mezquite outline-none focus:border-cuero font-bold"
-            >
-              <option value="52">🇲🇽 +52</option>
-              <option value="1">🇺🇸 +1</option>
-              <option value="502">🇬🇹 +502</option>
-            </select>
+            <span className="flex w-[70px] items-center justify-center rounded-xl border border-cuero/30 bg-white font-bold text-mezquite">
+              +52
+            </span>
             <input
               type="tel"
               inputMode="numeric"
