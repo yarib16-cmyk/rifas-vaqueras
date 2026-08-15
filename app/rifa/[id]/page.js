@@ -112,9 +112,19 @@ export default async function PaginaRifa({ params }) {
         </h1>
       </header>
 
-      {rifa.en_vivo && !rifa.finalizada && (
-        <div className="bg-oxido px-4 py-2 text-center text-sm font-bold text-white">
-          EN VIVO AHORA
+     {rifa.en_vivo && !rifa.finalizada && (
+        <div className="bg-oxido px-4 py-3 text-center">
+          <p className="text-sm font-bold text-white">EN VIVO AHORA</p>
+          {rifa.link_transmision && (
+            <a
+              href={rifa.link_transmision}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="mt-2 block rounded-xl bg-white py-3 text-sm font-bold text-oxido transition active:scale-95"
+            >
+              VER LA TRANSMISION
+            </a>
+          )}
         </div>
       )}
 

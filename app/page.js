@@ -40,7 +40,7 @@ async function obtenerRifas() {
       const porcentajePago =
         total > 0 ? Math.round(((pagados || 0) / total) * 100) : 0;
 
-     const ganador = rifa.ganador_nombre || null;
+      const ganador = rifa.ganador_nombre || null;
 
       return {
         ...rifa,
@@ -48,7 +48,7 @@ async function obtenerRifas() {
         vendidos: vendidosNum,
         pagados: pagados || 0,
         total,
-      porcentaje,
+        porcentaje,
         porcentajePago,
         restantes,
         ganador,
@@ -166,6 +166,17 @@ function CardActiva({ rifa }) {
           {rifa.premio}
         </p>
 
+        {rifa.en_vivo && !rifa.finalizada && rifa.link_transmision && (
+          <a
+            href={rifa.link_transmision}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="mt-3 block rounded-xl bg-oxido py-3 text-center text-sm font-bold text-white transition active:scale-95"
+          >
+            VER LA TRANSMISION EN VIVO
+          </a>
+        )}
+
         {rifa.cerrada && (
           <p className="mt-3 rounded-xl bg-mezquite/10 py-2 text-center text-sm font-bold text-mezquite">
             VENTAS CERRADAS
@@ -192,7 +203,7 @@ function CardActiva({ rifa }) {
                 ? `Quedan ${rifa.restantes} boletos`
                 : "Agotada"}
             </span>
-      <span className="text-xs font-semibold text-mezquite/60">
+            <span className="text-xs font-semibold text-mezquite/60">
               {rifa.porcentajePago}% pagado
             </span>
           </div>
@@ -322,7 +333,7 @@ export default async function Home() {
 
   return (
     <main className="min-h-screen pb-12">
-  <header className="bg-mezquite px-4 py-6 text-center">
+      <header className="bg-mezquite px-4 py-6 text-center">
         <img
           src="/logo.png"
           alt="Rifas Vaqueras"
@@ -350,7 +361,7 @@ export default async function Home() {
         )}
       </section>
 
-    {pasadas.length > 0 && (
+      {pasadas.length > 0 && (
         <section className="pt-6">
           <h2
             className="mb-4 text-center text-xl text-cuero"

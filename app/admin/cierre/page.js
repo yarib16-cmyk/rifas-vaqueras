@@ -37,7 +37,7 @@ export default function CierreVentas() {
     const { data } = await supabase
       .from("rifas")
       .select(
-        "id, titulo, folio, numero_inicial, numero_final, fecha_sorteo, activa, finalizada, ventas_cerradas, se_rifa_hoy, en_vivo, porcentaje_minimo"
+       "id, titulo, folio, numero_inicial, numero_final, fecha_sorteo, activa, finalizada, ventas_cerradas, se_rifa_hoy, en_vivo, porcentaje_minimo, link_transmision"
       )
       .order("creada_en", { ascending: false });
 
@@ -81,7 +81,7 @@ export default function CierreVentas() {
     );
   }
 
-  async function guardarMinimo(rifa) {
+async function guardarMinimo(rifa) {
     const valor = parseInt(rifa.porcentaje_minimo, 10);
 
     if (isNaN(valor) || valor < 1 || valor > 100) {
@@ -103,6 +103,33 @@ export default function CierreVentas() {
     );
 
     setGuardando(null);
+  }
+
+  function escribirLink(rifa, texto) {
+    setRifas((prev) =>
+      prev.map((r) =>
+        r.id === rifa.id ? { ...r, link_transmision: texto } : r
+      )
+    );
+  }
+
+  async function guardarLink(rifa) {
+    const valor = (rifa.link_transmision || "").trim();
+
+    if (valor && !valor.startsWith("https://")) {
+      alert("El link debe empezar con https://");
+      return;
+    }
+
+    setGuardando(rifa.id + "link");
+
+    await supabase
+      .from("rifas")
+      .update({ link_transmision: valor || null })
+      .eq("id", rifa.id);
+
+    setGuardando(null);
+    alert("Link guardado.");
   }
 
   if (!autorizado) {
@@ -217,6 +244,30 @@ export default function CierreVentas() {
                     </button>
                   </div>
                 )}
+              </div>
+<div className="mt-3">
+                <p className="text-xs font-semibold text-mezquite/70">
+                  Link de la transmision en vivo
+                </p>
+                <div className="mt-1 flex gap-2">
+                  <input
+                    type="url"
+                    value={r.link_transmision || ""}
+                    onChange={(e) => escribirLink(r, e.target.value)}
+                    placeholder="https://youtube.com/live/..."
+                    className="flex-1 rounded-xl border border-cuero/30 px-3 py-2 text-sm text-mezquite outline-none focus:border-cuero"
+                  />
+                  <button
+                    onClick={() => guardarLink(r)}
+                    disabled={guardando === r.id + "link"}
+                    className="rounded-xl bg-cuero px-4 py-2 text-sm font-bold text-white transition active:scale-95 disabled:opacity-50"
+                  >
+                    {guardando === r.id + "link" ? "..." : "GUARDAR"}
+                  </button>
+                </div>
+                <p className="mt-1 text-xs text-mezquite/50">
+                  Pega aqui el link de tu transmision antes de encender EN VIVO.
+                </p>
               </div>
 
               <div className="mt-3 grid grid-cols-3 gap-2">
