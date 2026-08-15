@@ -3,6 +3,40 @@
 import { useState } from "react";
 import { supabase } from "@/lib/supabase";
 
+async function comprimirImagen(archivo) {
+  const MAX_LADO = 1400;
+
+  const bitmap = await createImageBitmap(archivo);
+
+  let ancho = bitmap.width;
+  let alto = bitmap.height;
+
+  if (ancho > MAX_LADO || alto > MAX_LADO) {
+    if (ancho > alto) {
+      alto = Math.round((alto * MAX_LADO) / ancho);
+      ancho = MAX_LADO;
+    } else {
+      ancho = Math.round((ancho * MAX_LADO) / alto);
+      alto = MAX_LADO;
+    }
+  }
+
+  const lienzo = document.createElement("canvas");
+  lienzo.width = ancho;
+  lienzo.height = alto;
+
+  const ctx = lienzo.getContext("2d");
+  ctx.drawImage(bitmap, 0, 0, ancho, alto);
+  bitmap.close?.();
+
+  const blob = await new Promise((resolve) =>
+    lienzo.toBlob(resolve, "image/jpeg", 0.82)
+  );
+
+  if (!blob) return null;
+  return blob;
+}
+
 export default function SubirComprobante({ grupo, alSubir }) {
   const [subiendo, setSubiendo] = useState(false);
   const [aviso, setAviso] = useState("");
@@ -16,20 +50,32 @@ export default function SubirComprobante({ grupo, alSubir }) {
       return;
     }
 
-    if (archivo.size > 5 * 1024 * 1024) {
-      setAviso("La imagen es muy pesada. Maximo 5 MB.");
+    if (archivo.size > 15 * 1024 * 1024) {
+      setAviso("La imagen es muy pesada. Maximo 15 MB.");
       return;
     }
 
     setSubiendo(true);
     setAviso("");
 
-    const extension = archivo.name.split(".").pop();
+    let paraSubir = archivo;
+    let extension = archivo.name.split(".").pop();
+
+    try {
+      const comprimida = await comprimirImagen(archivo);
+      if (comprimida && comprimida.size < archivo.size) {
+        paraSubir = comprimida;
+        extension = "jpg";
+      }
+    } catch {
+      paraSubir = archivo;
+    }
+
     const nombre = `${grupo.id}-${Date.now()}.${extension}`;
 
     const { error: errorSubida } = await supabase.storage
       .from("comprobantes")
-      .upload(nombre, archivo);
+      .upload(nombre, paraSubir, { contentType: paraSubir.type });
 
     if (errorSubida) {
       console.log("ERROR STORAGE:", errorSubida);
