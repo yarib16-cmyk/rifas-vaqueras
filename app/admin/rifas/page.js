@@ -15,6 +15,7 @@ const VACIA = {
   activa: true,
 horas_para_pagar: 24,
   max_boletos_compra: 15,
+  porcentaje_minimo: 90,
   opciones_suerte: "1,2,3,4,5",
   foto_url: "",
 };
@@ -106,7 +107,8 @@ export default function GestionRifas() {
       fecha_sorteo: rifa.fecha_sorteo || "",
       activa: rifa.activa,
    horas_para_pagar: rifa.horas_para_pagar ?? 24,
-      max_boletos_compra: rifa.max_boletos_compra ?? 15,
+  max_boletos_compra: rifa.max_boletos_compra ?? 15,
+      porcentaje_minimo: rifa.porcentaje_minimo ?? 90,
       opciones_suerte: rifa.opciones_suerte || "1,2,3,4,5",
       foto_url: rifa.foto_url || "",
     });
@@ -172,6 +174,27 @@ export default function GestionRifas() {
       setAviso("Escribe al menos una opcion para la Maquina de la Suerte.");
       return;
     }
+    
+if (editandoId) {
+      const { count: yaPagados } = await supabase
+        .from("boletos")
+        .select("id", { count: "exact", head: true })
+        .eq("rifa_id", editandoId)
+        .eq("estado", "pagado");
+
+      const rifaOriginal = rifas.find((r) => r.id === editandoId);
+      const minimoOriginal = rifaOriginal?.porcentaje_minimo ?? 90;
+
+      if (
+        (yaPagados || 0) > 0 &&
+        Number(form.porcentaje_minimo) !== minimoOriginal
+      ) {
+        setAviso(
+          `No puedes cambiar el porcentaje minimo: ya hay boletos pagados. Sigue siendo ${minimoOriginal}%.`
+        );
+        return;
+      }
+    }
 
     setGuardando(true);
     setAviso("");
@@ -204,7 +227,8 @@ export default function GestionRifas() {
       fecha_sorteo: form.fecha_sorteo || null,
       activa: form.activa,
      horas_para_pagar: Number(form.horas_para_pagar) || 24,
-      max_boletos_compra: Number(form.max_boletos_compra) || 15,
+  max_boletos_compra: Number(form.max_boletos_compra) || 15,
+      porcentaje_minimo: Number(form.porcentaje_minimo) || 90,
       opciones_suerte: ops.join(","),
     };
 
@@ -461,7 +485,22 @@ export default function GestionRifas() {
           <p className="mb-3 mt-1 text-xs text-mezquite/50">
             Evita que una persona aparte muchos numeros y no pague.
           </p>
-          
+<label className="block text-sm font-semibold text-mezquite">
+            Porcentaje minimo para sortear
+          </label>
+          <input
+            type="number"
+            min="1"
+            max="100"
+            value={form.porcentaje_minimo}
+            onChange={(e) => cambiar("porcentaje_minimo", e.target.value)}
+            className="mt-1 w-full rounded-xl border border-cuero/30 px-4 py-3 text-mezquite outline-none focus:border-cuero"
+          />
+          <p className="mb-3 mt-1 text-xs text-mezquite/50">
+            El sorteo se hace al llegar a este porcentaje pagado. Tus clientes
+            lo ven en la pagina de la rifa. No se puede cambiar una vez que
+            haya boletos pagados.
+          </p>
           <label className="mb-4 flex items-center gap-2">
             <input
               type="checkbox"

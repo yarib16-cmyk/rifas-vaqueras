@@ -217,33 +217,15 @@ async function guardarMinimo(rifa) {
                   Porcentaje minimo para sortear
                 </p>
 
-                {pagados > 0 ? (
-                  <div className="mt-1 rounded-xl bg-pergamino/60 p-3">
-                    <p className="text-lg font-bold text-mezquite">{minimo}%</p>
-                    <p className="mt-1 text-xs text-mezquite/60">
-                      Ya hay boletos pagados, este porcentaje quedo fijo. Es la
-                      regla que vieron tus clientes al comprar.
-                    </p>
-                  </div>
-                ) : (
-                  <div className="mt-1 flex gap-2">
-                    <input
-                      type="number"
-                      min="1"
-                      max="100"
-                      value={r.porcentaje_minimo ?? 90}
-                      onChange={(e) => escribirMinimo(r, e.target.value)}
-                      className="w-24 rounded-xl border border-cuero/30 px-3 py-2 text-center font-bold text-mezquite outline-none focus:border-cuero"
-                    />
-                    <button
-                      onClick={() => guardarMinimo(r)}
-                      disabled={guardando === r.id + "min"}
-                      className="flex-1 rounded-xl bg-cuero py-2 text-sm font-bold text-white transition active:scale-95 disabled:opacity-50"
-                    >
-                      {guardando === r.id + "min" ? "..." : "GUARDAR"}
-                    </button>
-                  </div>
-                )}
+             <div className="mt-1 rounded-xl bg-pergamino/60 p-3">
+                  <p className="text-lg font-bold text-mezquite">{minimo}%</p>
+                  <p className="mt-1 text-xs text-mezquite/60">
+                    {pagados > 0
+                      ? "Ya hay boletos pagados, este porcentaje quedo fijo."
+                      : "Se cambia en Gestionar rifas, mientras no haya pagados."}
+                  </p>
+                </div>
+                
               </div>
 <div className="mt-3">
                 <p className="text-xs font-semibold text-mezquite/70">
