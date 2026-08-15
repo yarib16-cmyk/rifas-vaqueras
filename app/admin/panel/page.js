@@ -26,6 +26,7 @@ export default function PanelAdmin() {
   const [avisoPass, setAvisoPass] = useState("");
   const [buscandoPass, setBuscandoPass] = useState(false);
   const [borrandoPass, setBorrandoPass] = useState(false);
+  const [comprasCliente, setComprasCliente] = useState([]);
 
   useEffect(() => {
     supabase.auth.getSession().then(({ data }) => {
@@ -142,32 +143,79 @@ export default function PanelAdmin() {
     });
   }
 
-  async function buscarClientePass() {
-    const num = telPass.replace(/\D/g, "");
+ async function buscarClientePass() {
+    const texto = telPass.trim();
 
-    if (num.length < 8) {
-      setAvisoPass("Escribe el numero completo.");
+    if (texto.length < 3) {
+      setAvisoPass("Escribe al menos 3 letras o digitos.");
       return;
     }
 
     setBuscandoPass(true);
     setAvisoPass("");
     setClientePass(null);
+    setComprasCliente([]);
 
-    const { data } = await supabase
+    const soloDigitos = texto.replace(/\D/g, "");
+    const esNumero = soloDigitos.length >= 3;
+
+    let consulta = supabase
       .from("clientes")
-      .select("id, nombre, apellidos, estado, telefono, lada, password_creada_en")
-      .eq("telefono", num)
-      .limit(1);
+      .select("id, nombre, apellidos, estado, telefono, lada, password_creada_en");
 
-    setBuscandoPass(false);
+    if (esNumero) {
+      consulta = consulta.ilike("telefono", `%${soloDigitos}%`);
+    } else {
+      consulta = consulta.or(
+        `nombre.ilike.%${texto}%,apellidos.ilike.%${texto}%`
+      );
+    }
+
+    const { data } = await consulta.limit(5);
 
     if (!data || data.length === 0) {
-      setAvisoPass("No existe ningun cliente con ese numero.");
+      setBuscandoPass(false);
+      setAvisoPass("No encontramos ningun cliente con ese dato.");
       return;
     }
 
-    setClientePass(data[0]);
+    if (data.length > 1) {
+      setBuscandoPass(false);
+      setAvisoPass(
+        `Encontramos ${data.length} clientes. Escribe el dato mas completo.`
+      );
+      return;
+    }
+
+    const cli = data[0];
+    setClientePass(cli);
+
+    const { data: bols } = await supabase
+      .from("boletos")
+      .select(
+        "numero, estado, folio_compra, grupo_compra, rifas(titulo, folio, finalizada)"
+      )
+      .eq("cliente_id", cli.id)
+      .order("numero");
+
+    const porGrupo = {};
+    (bols || []).forEach((b) => {
+      const clave = b.grupo_compra || "sin-grupo";
+      if (!porGrupo[clave]) {
+        porGrupo[clave] = {
+          folio: b.folio_compra,
+          rifa: b.rifas?.titulo ?? "Rifa",
+          rifaFolio: b.rifas?.folio ?? null,
+          finalizada: b.rifas?.finalizada ?? false,
+          estado: b.estado,
+          numeros: [],
+        };
+      }
+      porGrupo[clave].numeros.push(b.numero);
+    });
+
+    setComprasCliente(Object.values(porGrupo));
+    setBuscandoPass(false);
   }
 
   async function borrarPassword() {
@@ -383,7 +431,7 @@ async function confirmar(grupoId) {
             {procesando === p.id ? "..." : "REVERTIR PAGO (confirme por error)"}
           </button>
         )}
-        
+
         {p.estado !== "pagado" && (
           <div className="mt-3 flex gap-2">
             <button
@@ -502,21 +550,21 @@ async function confirmar(grupoId) {
 
       <section className="px-4 pt-4">
         <div className="rounded-2xl bg-white p-4">
-          <label className="block text-sm font-semibold text-mezquite">
-            Recuperar contrasena de cliente
+        <label className="block text-sm font-semibold text-mezquite">
+            Buscar cliente
           </label>
           <p className="mt-1 text-xs text-mezquite/60">
-            Verifica primero que quien pide sea el dueno del numero.
+            Por telefono o por nombre. Verifica su identidad antes de borrar
+            una contrasena.
           </p>
 
           <div className="mt-2 flex gap-2">
             <input
               type="tel"
-              inputMode="numeric"
               value={telPass}
               onChange={(e) => setTelPass(e.target.value)}
               onKeyDown={(e) => e.key === "Enter" && buscarClientePass()}
-              placeholder="Numero de WhatsApp"
+             placeholder="Telefono o nombre"
               className="flex-1 rounded-xl border border-cuero/30 px-4 py-3 text-mezquite outline-none focus:border-cuero"
             />
             <button
@@ -543,6 +591,52 @@ async function confirmar(grupoId) {
               <p className="font-mono text-sm text-mezquite/60">
                 +{clientePass.lada} {clientePass.telefono}
               </p>
+
+{comprasCliente.length > 0 && (
+                <div className="mt-3 border-t border-cuero/20 pt-3">
+                  <p className="mb-2 text-xs font-bold text-cuero">
+                    Sus compras ({comprasCliente.length})
+                  </p>
+                  {comprasCliente.map((c, i) => (
+                    <div
+                      key={i}
+                      className="mb-2 rounded-lg bg-white p-2 text-xs"
+                    >
+                      <div className="flex justify-between">
+                        <span className="font-bold text-mezquite">
+                          {c.rifaFolio
+                            ? `No. ${String(c.rifaFolio).padStart(3, "0")} · `
+                            : ""}
+                          {c.rifa}
+                        </span>
+                        {c.folio && (
+                          <span className="font-mono font-bold text-cuero">
+                            Folio {c.folio}
+                          </span>
+                        )}
+                      </div>
+                      <p className="mt-1 text-mezquite/60">
+                        {c.numeros.length}{" "}
+                        {c.numeros.length === 1 ? "boleto" : "boletos"}:{" "}
+                        {c.numeros.join(", ")}
+                      </p>
+                      <p
+                        className={`mt-1 font-bold ${
+                          c.estado === "pagado"
+                            ? "text-pagado"
+                            : "text-apartado"
+                        }`}
+                      >
+                        {c.finalizada
+                          ? "Rifa ya sorteada"
+                          : c.estado === "pagado"
+                          ? "Pagado"
+                          : "Pendiente de pago"}
+                      </p>
+                    </div>
+                  ))}
+                </div>
+              )}
 
               {clientePass.password_creada_en ? (
                 <>
