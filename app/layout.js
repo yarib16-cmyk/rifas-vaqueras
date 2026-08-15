@@ -23,6 +23,20 @@ export const metadata = {
     icon: "/icono.png",
     apple: "/icono.png",
   },
+  openGraph: {
+    title: "Rifas Vaqueras",
+    description: "Rifas con sangre vaquera y corazon ranchero",
+    type: "website",
+    locale: "es_MX",
+    images: [
+      {
+        url: "/logo.webp",
+        width: 1254,
+        height: 1254,
+        alt: "Rifas Vaqueras",
+      },
+    ],
+  },
 };
 
 export default function RootLayout({ children }) {

@@ -1,9 +1,38 @@
 import { supabase } from "@/lib/supabase";
 import Link from "next/link";
 import GrillaBoletos from "@/app/components/GrillaBoletos";
+import BotonCompartir from "@/app/components/BotonCompartir";
 import { ventasCerradas, razonDeCierre, sorteoPospuesto } from "@/lib/cierre";
 
 export const dynamic = "force-dynamic";
+export async function generateMetadata({ params }) {
+  const { id } = await params;
+
+  const { data: rifa } = await supabase
+    .from("rifas")
+    .select("titulo, premio, foto_url")
+    .eq("id", id)
+    .single();
+
+  if (!rifa) return { title: "Rifas Vaqueras" };
+
+  const titulo = `${rifa.titulo} - Rifas Vaqueras`;
+  const desc = rifa.premio || "Participa en nuestra rifa";
+
+  return {
+    title: titulo,
+    description: desc,
+    openGraph: {
+      title: titulo,
+      description: desc,
+      type: "website",
+      locale: "es_MX",
+      images: rifa.foto_url
+        ? [{ url: rifa.foto_url, alt: rifa.premio || rifa.titulo }]
+        : undefined,
+    },
+  };
+}
 
 export default async function PaginaRifa({ params }) {
   const { id } = await params;
@@ -217,7 +246,14 @@ export default async function PaginaRifa({ params }) {
           )}
         </div>
       </section>
-
+<section className="px-4 pt-5">
+        <BotonCompartir
+          titulo={rifa.titulo}
+          texto={`Mira esta rifa: ${rifa.titulo}${
+            rifa.premio ? " - " + rifa.premio : ""
+          }`}
+        />
+      </section>
       {!cerrada && precios && precios.length > 0 && (
         <section className="px-4 pt-5">
           <h3 className="mb-2 text-lg font-bold text-mezquite">Precios</h3>
