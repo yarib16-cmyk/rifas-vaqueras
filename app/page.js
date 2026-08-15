@@ -322,13 +322,12 @@ export default async function Home() {
 
   return (
     <main className="min-h-screen pb-12">
-      <header className="bg-mezquite px-4 py-6 text-center">
-        <h1
-          className="text-3xl leading-tight text-oro"
-          style={{ fontFamily: "var(--font-rye)" }}
-        >
-          RIFAS VAQUERAS
-        </h1>
+  <header className="bg-mezquite px-4 py-6 text-center">
+        <img
+          src="/logo.png"
+          alt="Rifas Vaqueras"
+          className="mx-auto w-56 max-w-full"
+        />
         <p className="mt-2 text-sm italic text-pergamino/80">
           Rifas con sangre vaquera y corazon ranchero
         </p>
