@@ -214,7 +214,7 @@ export default function GrillaBoletos({
           {avisoSuerte}
         </p>
       )}
-      
+
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2 text-xs">
         <div className="flex gap-3">
           <span className="flex items-center gap-1">
@@ -330,7 +330,12 @@ export default function GrillaBoletos({
         total={total}
         rifaId={rifaId}
         digitos={digitos}
-        alConfirmar={() => setSeleccionados([])}
+       alConfirmar={() => setSeleccionados([])}
+        alQuitarOcupados={(ocupados) =>
+          setSeleccionados((prev) =>
+            prev.filter((n) => !ocupados.includes(n))
+          )
+        }
       />
     </>
   );

@@ -12,7 +12,8 @@ export default function ModalCompra({
   total,
   rifaId,
   digitos,
-  alConfirmar,
+ alConfirmar,
+  alQuitarOcupados,
 }) {
   const router = useRouter();
 
@@ -26,6 +27,8 @@ export default function ModalCompra({
   const [cargando, setCargando] = useState(false);
   const [aviso, setAviso] = useState("");
 const [horasPlazo, setHorasPlazo] = useState(24);
+const [numerosPerdidos, setNumerosPerdidos] = useState([]);
+  const [numerosLogrados, setNumerosLogrados] = useState([]);
 
   useEffect(() => {
     if (!abierto || !rifaId) return;
@@ -40,7 +43,7 @@ const [horasPlazo, setHorasPlazo] = useState(24);
   }, [abierto, rifaId]);
   if (!abierto) return null;
 
-  function reiniciar() {
+function reiniciar() {
     setPaso("telefono");
     setLada("52");
     setTelefono("");
@@ -49,6 +52,8 @@ const [horasPlazo, setHorasPlazo] = useState(24);
     setEstado("");
     setClienteId(null);
     setAviso("");
+    setNumerosPerdidos([]);
+    setNumerosLogrados([]);
   }
 
   function cerrarTodo() {
@@ -142,6 +147,23 @@ const [horasPlazo, setHorasPlazo] = useState(24);
     const { data: folioData } = await supabase.rpc("siguiente_folio");
     const folio = folioData ?? null;
 
+const { data: libres } = await supabase
+      .from("boletos")
+      .select("numero")
+      .eq("rifa_id", rifaId)
+      .in("numero", seleccionados)
+      .eq("estado", "disponible");
+
+    const disponibles = (libres || []).map((b) => b.numero);
+    const ocupados = seleccionados.filter((n) => !disponibles.includes(n));
+
+    if (ocupados.length > 0) {
+      setCargando(false);
+      setNumerosPerdidos(ocupados);
+      setPaso("ocupados");
+      return;
+    }
+
     const { error: errorBoletos } = await supabase
       .from("boletos")
       .update({
@@ -159,7 +181,7 @@ const [horasPlazo, setHorasPlazo] = useState(24);
     setCargando(false);
 
     if (errorBoletos) {
-      setAviso("Algunos boletos ya no estan disponibles.");
+      setAviso("Hubo un problema. Intenta de nuevo.");
       return;
     }
 
@@ -294,13 +316,69 @@ const [horasPlazo, setHorasPlazo] = useState(24);
             </button>
           </div>
         )}
+{paso === "ocupados" && (
+          <div className="py-4">
+            <div className="rounded-xl border-2 border-oxido bg-oxido/10 p-4">
+              <p className="text-base font-bold text-oxido">
+                Alguien se adelanto
+              </p>
+              <p className="mt-2 text-sm text-mezquite/80">
+                Mientras llenabas tus datos, estos numeros los aparto otra
+                persona:
+              </p>
+              <p className="mt-2 text-lg font-bold text-mezquite">
+                {numerosPerdidos
+                  .map((n) => String(n).padStart(digitos, "0"))
+                  .join(" - ")}
+              </p>
+              <p className="mt-3 text-sm text-mezquite/70">
+                No apartamos nada para que elijas otros numeros y conserves tu
+                precio de paquete.
+              </p>
+            </div>
 
-        {paso === "exito" && (
+           <button
+              onClick={() => {
+                alQuitarOcupados?.(numerosPerdidos);
+                cerrarTodo();
+              }}
+              className="mt-4 w-full rounded-xl bg-cuero py-4 font-bold text-white transition active:scale-95"
+            >
+              ELEGIR OTROS NUMEROS
+            </button>
+          </div>
+        )}
+     {paso === "exito" && (
           <div className="py-6 text-center">
             <p className="text-lg font-bold text-pagado">
               Listo, tus boletos quedaron apartados
             </p>
-          <p className="mt-2 text-sm text-mezquite/70">
+
+            {numerosPerdidos.length > 0 && (
+              <div className="mt-3 rounded-xl border-2 border-apartado bg-apartado/10 p-3 text-left">
+                <p className="text-sm font-bold text-mezquite">
+                  Ojo: alguien se adelanto
+                </p>
+                <p className="mt-1 text-xs text-mezquite/70">
+                  Estos numeros ya no alcanzaron:{" "}
+                  <span className="font-bold">
+                    {numerosPerdidos
+                      .map((n) => String(n).padStart(digitos, "0"))
+                      .join(", ")}
+                  </span>
+                </p>
+                <p className="mt-2 text-xs text-mezquite/70">
+                  Si apartamos:{" "}
+                  <span className="font-bold text-pagado">
+                    {numerosLogrados
+                      .map((n) => String(n).padStart(digitos, "0"))
+                      .join(", ")}
+                  </span>
+                </p>
+              </div>
+            )}
+
+            <p className="mt-3 text-sm text-mezquite/70">
               Tienes {horasPlazo} horas para pagar y subir tu comprobante.
             </p>
             <p className="mt-1 text-xs text-mezquite/50">
