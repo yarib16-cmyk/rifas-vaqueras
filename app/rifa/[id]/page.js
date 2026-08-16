@@ -2,6 +2,7 @@ import { supabase } from "@/lib/supabase";
 import Link from "next/link";
 import GrillaBoletos from "@/app/components/GrillaBoletos";
 import BotonCompartir from "@/app/components/BotonCompartir";
+import GaleriaPremio from "@/app/components/GaleriaPremio";
 import { ventasCerradas, razonDeCierre, sorteoPospuesto } from "@/lib/cierre";
 
 export const dynamic = "force-dynamic";
@@ -135,20 +136,12 @@ export default async function PaginaRifa({ params }) {
       )}
 
       <section className="px-4 pt-4">
-        <div className="relative overflow-hidden rounded-2xl bg-cuero-claro">
-          {rifa.foto_url ? (
-            <img
-              src={rifa.foto_url}
-              alt={rifa.premio}
-              className={`aspect-square w-full object-cover ${
-                cerrada ? "opacity-70 grayscale-[35%]" : ""
-              }`}
-            />
-          ) : (
-            <div className="flex aspect-square items-center justify-center">
-              <span className="text-sm text-white/80">Sin foto</span>
-            </div>
-          )}
+     <div className="relative">
+          <GaleriaPremio
+            fotos={[rifa.foto_url, ...(rifa.fotos_extra || [])]}
+            alt={rifa.premio}
+            apagada={cerrada}
+          />
 
           {rifa.finalizada && (
             <span

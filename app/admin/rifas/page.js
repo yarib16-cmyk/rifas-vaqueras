@@ -33,8 +33,11 @@ export default function GestionRifas() {
   const [rifas, setRifas] = useState([]);
   const [form, setForm] = useState(VACIA);
   const [precios, setPrecios] = useState([100, 180, 250, 320, 375]);
-  const [foto, setFoto] = useState(null);
+const [foto, setFoto] = useState(null);
   const [vistaPrevia, setVistaPrevia] = useState("");
+  const [fotosExtra, setFotosExtra] = useState([]);
+  const [previasExtra, setPreviasExtra] = useState([]);
+  const [urlsExtra, setUrlsExtra] = useState([]);
   const [editandoId, setEditandoId] = useState(null);
   const [guardando, setGuardando] = useState(false);
   const [progreso, setProgreso] = useState("");
@@ -70,6 +73,33 @@ export default function GestionRifas() {
       setVistaPrevia("");
     }
   }
+function agregarFotosExtra(lista) {
+    const nuevos = Array.from(lista || []);
+    const cupo = 4 - (urlsExtra.length + fotosExtra.length);
+
+    if (cupo <= 0) {
+      setAviso("Ya tienes el maximo de 4 fotos adicionales.");
+      return;
+    }
+
+    const aceptados = nuevos.slice(0, cupo);
+
+    setFotosExtra((prev) => [...prev, ...aceptados]);
+    setPreviasExtra((prev) => [
+      ...prev,
+      ...aceptados.map((a) => URL.createObjectURL(a)),
+    ]);
+    setAviso("");
+  }
+
+  function quitarFotoExtraNueva(i) {
+    setFotosExtra((prev) => prev.filter((_, j) => j !== i));
+    setPreviasExtra((prev) => prev.filter((_, j) => j !== i));
+  }
+
+  function quitarFotoExtraGuardada(i) {
+    setUrlsExtra((prev) => prev.filter((_, j) => j !== i));
+  }
 
   function cambiarPrecio(i, valor) {
     setPrecios((p) => {
@@ -95,9 +125,12 @@ export default function GestionRifas() {
   }
 
   async function editar(rifa) {
-    setEditandoId(rifa.id);
+  setEditandoId(rifa.id);
     setFoto(null);
     setVistaPrevia("");
+    setFotosExtra([]);
+    setPreviasExtra([]);
+    setUrlsExtra(rifa.fotos_extra || []);
     setForm({
       titulo: rifa.titulo,
       premio: rifa.premio,
@@ -130,8 +163,11 @@ export default function GestionRifas() {
     setEditandoId(null);
     setForm(VACIA);
     setPrecios([100, 180, 250, 320, 375]);
-    setFoto(null);
+  setFoto(null);
     setVistaPrevia("");
+    setFotosExtra([]);
+    setPreviasExtra([]);
+    setUrlsExtra([]);
     setAviso("");
     setProgreso("");
   }
@@ -174,7 +210,7 @@ export default function GestionRifas() {
       setAviso("Escribe al menos una opcion para la Maquina de la Suerte.");
       return;
     }
-    
+
 if (editandoId) {
       const { count: yaPagados } = await supabase
         .from("boletos")
@@ -217,6 +253,30 @@ if (editandoId) {
       const { data } = supabase.storage.from("premios").getPublicUrl(nombre);
       fotoUrl = data.publicUrl;
     }
+let listaExtra = [...urlsExtra];
+
+    for (const archivo of fotosExtra) {
+      const ext = archivo.name.split(".").pop();
+      const nombre = `premio-extra-${Date.now()}-${Math.random()
+        .toString(36)
+        .slice(2, 7)}.${ext}`;
+
+      const { error: errExtra } = await supabase.storage
+        .from("premios")
+        .upload(nombre, archivo);
+
+      if (errExtra) {
+        setAviso("No se pudo subir una de las fotos adicionales.");
+        setGuardando(false);
+        return;
+      }
+
+      const { data: dExtra } = supabase.storage
+        .from("premios")
+        .getPublicUrl(nombre);
+
+      listaExtra.push(dExtra.publicUrl);
+    }
 
     const datos = {
       titulo: form.titulo.trim(),
@@ -229,7 +289,8 @@ if (editandoId) {
      horas_para_pagar: Number(form.horas_para_pagar) || 24,
   max_boletos_compra: Number(form.max_boletos_compra) || 15,
       porcentaje_minimo: Number(form.porcentaje_minimo) || 90,
-      opciones_suerte: ops.join(","),
+   opciones_suerte: ops.join(","),
+      fotos_extra: listaExtra.length > 0 ? listaExtra : null,
     };
 
     if (fotoUrl) datos.foto_url = fotoUrl;
@@ -409,7 +470,64 @@ if (editandoId) {
               </label>
             )}
           </div>
+<div className="mb-4 rounded-xl bg-pergamino/60 p-3">
+            <label className="block text-sm font-semibold text-mezquite">
+              Fotos adicionales (hasta 4)
+            </label>
+            <p className="mt-1 text-xs text-mezquite/50">
+              Mas angulos del premio. El cliente las ve deslizando.
+            </p>
 
+            {(urlsExtra.length > 0 || previasExtra.length > 0) && (
+              <div className="mt-3 grid grid-cols-4 gap-2">
+                {urlsExtra.map((u, i) => (
+                  <div key={`g${i}`} className="relative">
+                    <img
+                      src={u}
+                      alt=""
+                      className="aspect-square w-full rounded-lg object-cover"
+                    />
+                    <button
+                      onClick={() => quitarFotoExtraGuardada(i)}
+                      className="absolute -right-1 -top-1 flex h-6 w-6 items-center justify-center rounded-full bg-oxido text-xs font-bold text-white"
+                    >
+                      X
+                    </button>
+                  </div>
+                ))}
+
+                {previasExtra.map((u, i) => (
+                  <div key={`n${i}`} className="relative">
+                    <img
+                      src={u}
+                      alt=""
+                      className="aspect-square w-full rounded-lg object-cover"
+                    />
+                    <button
+                      onClick={() => quitarFotoExtraNueva(i)}
+                      className="absolute -right-1 -top-1 flex h-6 w-6 items-center justify-center rounded-full bg-oxido text-xs font-bold text-white"
+                    >
+                      X
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            {urlsExtra.length + previasExtra.length < 4 && (
+              <label className="mt-3 block cursor-pointer rounded-lg border-2 border-dashed border-cuero/40 py-3 text-center text-sm font-bold text-cuero">
+                + AGREGAR FOTOS
+                <input
+                  type="file"
+                  accept="image/*"
+                  multiple
+                  onChange={(e) => agregarFotosExtra(e.target.files)}
+                  className="hidden"
+                />
+              </label>
+            )}
+          </div>
+          
           <label className="block text-sm font-semibold text-mezquite">
             Tamano de la rifa
           </label>
