@@ -5,6 +5,16 @@ import BotonCompartir from "@/app/components/BotonCompartir";
 import GaleriaPremio from "@/app/components/GaleriaPremio";
 import { ventasCerradas, razonDeCierre, sorteoPospuesto } from "@/lib/cierre";
 
+function fechaLarga(fecha) {
+  if (!fecha) return "";
+  const meses = [
+    "ENERO", "FEBRERO", "MARZO", "ABRIL", "MAYO", "JUNIO",
+    "JULIO", "AGOSTO", "SEPTIEMBRE", "OCTUBRE", "NOVIEMBRE", "DICIEMBRE",
+  ];
+  const d = new Date(fecha + "T00:00:00");
+  if (isNaN(d)) return fecha;
+  return `${d.getDate()} DE ${meses[d.getMonth()]} ${d.getFullYear()}`;
+}
 export const dynamic = "force-dynamic";
 export async function generateMetadata({ params }) {
   const { id } = await params;
@@ -157,10 +167,22 @@ export default async function PaginaRifa({ params }) {
         {rifa.descripcion && (
           <p className="mt-1 text-sm text-mezquite/70">{rifa.descripcion}</p>
         )}
-        {rifa.fecha_sorteo && (
-          <p className="mt-2 text-sm font-semibold text-cuero">
-            Sorteo: {rifa.fecha_sorteo}
-          </p>
+
+        {rifa.fecha_sorteo && !rifa.finalizada && (
+          <div className="mt-3 rounded-2xl bg-mezquite px-4 py-4 text-center">
+            <p className="text-[10px] uppercase tracking-[0.2em] text-pergamino/60">
+              Fecha tentativa del sorteo
+            </p>
+            <p
+              className="mt-1 text-2xl leading-tight text-oro"
+              style={{ fontFamily: "var(--font-rye)" }}
+            >
+              {fechaLarga(rifa.fecha_sorteo)}
+            </p>
+            <p className="mt-2 text-[11px] leading-relaxed text-pergamino/50">
+              Sujeta a completar la venta minima
+            </p>
+          </div>
         )}
       </section>
 
