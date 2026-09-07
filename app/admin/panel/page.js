@@ -27,14 +27,16 @@ export default function PanelAdmin() {
   const [buscandoPass, setBuscandoPass] = useState(false);
   const [borrandoPass, setBorrandoPass] = useState(false);
   const [comprasCliente, setComprasCliente] = useState([]);
+  const [metricas, setMetricas] = useState(null);
 
   useEffect(() => {
     supabase.auth.getSession().then(({ data }) => {
       if (!data.session) {
         router.push("/admin");
-      } else {
+    } else {
         setAutorizado(true);
         cargarRifas();
+        cargarMetricas();
       }
     });
   }, [router]);
@@ -53,6 +55,76 @@ export default function PanelAdmin() {
   useEffect(() => {
     if (rifaActiva) cargarPendientes(rifaActiva);
   }, [rifaActiva]);
+
+    async function cargarMetricas() {
+    const { data: activas } = await supabase
+      .from("rifas")
+      .select("id")
+      .eq("finalizada", false);
+
+    const ids = (activas || []).map((r) => r.id);
+
+    if (ids.length === 0) {
+      setMetricas({
+        cobrado: 0,
+        pagados: 0,
+        porRevisar: 0,
+        clientes: 0,
+      });
+      return;
+    }
+
+    const { data: bols } = await supabase
+      .from("boletos")
+      .select("estado, grupo_compra, comprobante_url, rifa_id")
+      .in("rifa_id", ids)
+      .not("grupo_compra", "is", null);
+
+    const { data: todosPrecios } = await supabase
+      .from("precios_volumen")
+      .select("rifa_id, cantidad, precio_total")
+      .in("rifa_id", ids);
+
+    const porGrupo = {};
+    (bols || []).forEach((b) => {
+      if (!porGrupo[b.grupo_compra]) {
+        porGrupo[b.grupo_compra] = {
+          estado: b.estado,
+          comprobante: b.comprobante_url,
+          rifaId: b.rifa_id,
+          cantidad: 0,
+        };
+      }
+      porGrupo[b.grupo_compra].cantidad++;
+    });
+
+    let cobrado = 0;
+    let porRevisar = 0;
+
+    Object.values(porGrupo).forEach((g) => {
+      const preciosRifa = (todosPrecios || []).filter(
+        (p) => p.rifa_id === g.rifaId
+      );
+      if (g.estado === "pagado") {
+        cobrado += calcularTotal(g.cantidad, preciosRifa) || 0;
+      } else if (g.comprobante) {
+        porRevisar++;
+      }
+    });
+
+    const pagados = (bols || []).filter((b) => b.estado === "pagado").length;
+
+    const { count: clientes } = await supabase
+      .from("clientes")
+      .select("id", { count: "exact", head: true });
+
+    setMetricas({
+      cobrado,
+      pagados,
+      porRevisar,
+      clientes: clientes || 0,
+    });
+  }
 
   async function cargarPendientes(rifaId) {
     setCargando(true);
@@ -272,6 +344,7 @@ async function confirmar(grupoId) {
 
     setProcesando(null);
     cargarPendientes(rifaActiva);
+    cargarMetricas();
     if (resultado && resultado.id === grupoId) buscarFolio();
   }
 
@@ -322,6 +395,7 @@ async function confirmar(grupoId) {
 
     setProcesando(null);
     cargarPendientes(rifaActiva);
+    cargarMetricas();
     if (resultado && resultado.id === grupoId) buscarFolio();
   }
 
@@ -463,6 +537,68 @@ async function confirmar(grupoId) {
         </p>
       </header>
 
+      {metricas && (
+        <section className="px-4 pt-5">
+          <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+            <div className="rounded-2xl border border-pagado/20 bg-white p-4">
+              <p className="text-xs font-semibold uppercase tracking-wide text-mezquite/50">
+                Cobrado
+              </p>
+              <p className="mt-1 text-2xl font-bold text-pagado">
+                ${metricas.cobrado.toLocaleString("es-MX")}
+              </p>
+              <p className="mt-1 text-xs text-mezquite/50">Rifas activas</p>
+            </div>
+
+            <div className="rounded-2xl border border-cuero/20 bg-white p-4">
+              <p className="text-xs font-semibold uppercase tracking-wide text-mezquite/50">
+                Boletos pagados
+              </p>
+              <p className="mt-1 text-2xl font-bold text-cuero">
+                {metricas.pagados.toLocaleString("es-MX")}
+              </p>
+              <p className="mt-1 text-xs text-mezquite/50">Rifas activas</p>
+            </div>
+
+            <div
+              className={`rounded-2xl border bg-white p-4 ${
+                metricas.porRevisar > 0
+                  ? "border-oro"
+                  : "border-mezquite/10"
+              }`}
+            >
+              <p className="text-xs font-semibold uppercase tracking-wide text-mezquite/50">
+                Por revisar
+              </p>
+              <p
+                className={`mt-1 text-2xl font-bold ${
+                  metricas.porRevisar > 0 ? "text-oxido" : "text-mezquite/40"
+                }`}
+              >
+                {metricas.porRevisar}
+              </p>
+              <p className="mt-1 text-xs text-mezquite/50">Comprobantes</p>
+            </div>
+
+            <div className="rounded-2xl border border-mezquite/10 bg-white p-4">
+              <p className="text-xs font-semibold uppercase tracking-wide text-mezquite/50">
+                Clientes
+              </p>
+              <p className="mt-1 text-2xl font-bold text-mezquite">
+                {metricas.clientes.toLocaleString("es-MX")}
+              </p>
+              <p className="mt-1 text-xs text-mezquite/50">Registrados</p>
+            </div>
+          </div>
+
+          <Link
+            href="/admin/rifas"
+            className="mt-3 flex items-center justify-center gap-2 rounded-2xl bg-cuero py-4 text-sm font-bold text-white transition active:scale-95"
+          >
+            + NUEVA RIFA
+          </Link>
+        </section>
+      )}
       <section className="px-4 pt-4">
         <div className="rounded-2xl bg-white p-4">
           <label className="block text-sm font-semibold text-mezquite">
