@@ -2,7 +2,6 @@
 
 import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
-import Link from "next/link";
 import { supabase } from "@/lib/supabase";
 
 export default function ModuloGanador() {
@@ -18,6 +17,7 @@ export default function ModuloGanador() {
   const [verTelefono, setVerTelefono] = useState(false);
   const [cargando, setCargando] = useState(false);
   const [aviso, setAviso] = useState("");
+  const [modoLimpio, setModoLimpio] = useState(false);
 
   useEffect(() => {
     supabase.auth.getSession().then(({ data }) => {
@@ -65,7 +65,9 @@ export default function ModuloGanador() {
     }
 
     if (!data.clientes) {
-      setAviso("Ese boleto no fue vendido.");
+      setAviso(
+        "BOLETO NO VENDIDO. Segun tus terminos, se debe elegir un nuevo ganador con la misma mecanica en otra fecha. Anuncialo a tus participantes."
+      );
       return;
     }
 
@@ -114,7 +116,11 @@ export default function ModuloGanador() {
   }
 
   async function borrarRifa(id, titulo) {
-    if (!confirm(`Eliminar "${titulo}" y todos sus boletos? Esto no se puede deshacer.`))
+    if (
+      !confirm(
+        `Eliminar "${titulo}" y todos sus boletos? Esto no se puede deshacer.`
+      )
+    )
       return;
 
     const { error } = await supabase.from("rifas").delete().eq("id", id);
@@ -152,25 +158,55 @@ export default function ModuloGanador() {
 
   const rifa = rifas.find((r) => r.id === rifaActiva);
   const finalizadas = rifas.filter((r) => r.finalizada);
-  const enTransmision = !!rifa?.en_vivo;
+  const oculto = modoLimpio || !!rifa?.en_vivo;
 
   return (
-    <main className="min-h-screen pb-12">
-    <header className="px-4 pt-5">
-    <h1 className="text-2xl font-bold text-mezquite">Ganador</h1>
-    <p className="mt-1 text-sm text-mezquite/60">
-          Registra el resultado y finaliza la rifa
-        </p>
-      </header>
+    <main
+      className={`min-h-screen pb-12 ${
+        modoLimpio ? "fixed inset-0 z-50 overflow-y-auto bg-pergamino" : ""
+      }`}
+    >
+      {!modoLimpio && (
+        <header className="px-4 pt-5">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <h1 className="text-2xl font-bold text-mezquite">Ganador</h1>
+              <p className="mt-1 text-sm text-mezquite/60">
+                Registra el resultado y finaliza la rifa
+              </p>
+            </div>
+            <button
+              onClick={() => setModoLimpio(true)}
+              className="rounded-xl border-2 border-oxido px-4 py-2 text-sm font-bold text-oxido transition active:scale-95"
+            >
+              MODO TRANSMISION
+            </button>
+          </div>
+        </header>
+      )}
 
-      {enTransmision && (
-        <div className="bg-oxido px-4 py-2 text-center text-xs font-bold text-white">
+      {modoLimpio && (
+        <div className="flex items-center justify-between bg-oxido px-4 py-2">
+          <span className="text-xs font-bold text-white">
+            MODO TRANSMISION · datos personales ocultos
+          </span>
+          <button
+            onClick={() => setModoLimpio(false)}
+            className="rounded-lg border border-white/40 px-3 py-1 text-xs font-bold text-white"
+          >
+            Salir
+          </button>
+        </div>
+      )}
+
+      {!modoLimpio && rifa?.en_vivo && (
+        <div className="mt-3 bg-oxido px-4 py-2 text-center text-xs font-bold text-white">
           EN VIVO ACTIVO · datos personales ocultos
         </div>
       )}
 
       <section className="px-4 pt-5">
-        <div className="rounded-2xl bg-white p-4">
+        <div className="rounded-2xl bg-white p-4 lg:max-w-2xl">
           <label className="block text-sm font-semibold text-mezquite">
             Rifa
           </label>
@@ -256,7 +292,7 @@ export default function ModuloGanador() {
           </div>
 
           {aviso && (
-            <p className="mt-3 rounded-lg bg-oro/20 px-3 py-2 text-sm text-mezquite">
+            <p className="mt-3 rounded-lg bg-oro/20 px-3 py-2 text-sm font-semibold text-mezquite">
               {aviso}
             </p>
           )}
@@ -265,7 +301,7 @@ export default function ModuloGanador() {
 
       {resultado && (
         <section className="px-4 pt-5">
-          <div className="rounded-2xl bg-white p-5">
+          <div className="rounded-2xl bg-white p-5 lg:max-w-2xl">
             <p className="text-center text-xs text-mezquite/60">
               Boleto ganador
             </p>
@@ -280,7 +316,7 @@ export default function ModuloGanador() {
               <div>
                 <p className="text-xs text-mezquite/60">Nombre completo</p>
                 <p className="font-bold text-mezquite">
-                  {enTransmision
+                  {oculto
                     ? `${enmascarar(resultado.clientes.nombre)} ${enmascarar(
                         resultado.clientes.apellidos
                       )}`
@@ -293,7 +329,7 @@ export default function ModuloGanador() {
                 <p className="text-mezquite">{resultado.clientes.estado}</p>
               </div>
 
-              {!enTransmision && (
+              {!oculto && (
                 <div>
                   <p className="text-xs text-mezquite/60">Telefono</p>
                   <div className="flex items-center gap-3">
@@ -339,10 +375,10 @@ export default function ModuloGanador() {
                 </div>
               )}
 
-              {enTransmision && (
+              {oculto && (
                 <p className="rounded-lg bg-oxido/15 px-3 py-2 text-xs font-bold text-oxido">
-                  Apaga EN VIVO en Cierre de ventas para ver el telefono y
-                  contactar al ganador.
+                  Datos personales ocultos. Sal del modo transmision (y apaga EN
+                  VIVO) para ver el telefono y contactar al ganador.
                 </p>
               )}
 
@@ -363,7 +399,9 @@ export default function ModuloGanador() {
             </div>
 
             <div className="mt-4 rounded-xl bg-pergamino/60 p-3">
-              <p className="text-xs text-mezquite/60">Se mostrara al publico:</p>
+              <p className="text-xs text-mezquite/60">
+                Se mostrara al publico:
+              </p>
               <p className="mt-1 font-bold text-mezquite">
                 {enmascarar(resultado.clientes.nombre)}{" "}
                 {enmascarar(resultado.clientes.apellidos)} · Boleto{" "}
@@ -384,29 +422,31 @@ export default function ModuloGanador() {
         </section>
       )}
 
-      {finalizadas.length > 0 && (
+      {!modoLimpio && finalizadas.length > 0 && (
         <section className="px-4 pt-6">
           <h2 className="mb-3 text-lg font-bold text-mezquite">
             Rifas finalizadas
           </h2>
 
-          {finalizadas.map((r) => (
-            <div key={r.id} className="mb-3 rounded-2xl bg-white p-4">
-              <p className="font-bold text-mezquite">{r.titulo}</p>
-              <p className="text-sm text-mezquite/60">
-                Boleto ganador: {r.boleto_ganador ?? "sin registrar"}
-              </p>
-              {r.ganador_nombre && (
-                <p className="text-sm text-mezquite/60">{r.ganador_nombre}</p>
-              )}
-              <button
-                onClick={() => borrarRifa(r.id, r.titulo)}
-                className="mt-3 w-full rounded-xl border border-oxido py-2 text-sm font-bold text-oxido"
-              >
-                Eliminar rifa del historial
-              </button>
-            </div>
-          ))}
+          <div className="grid gap-3 lg:grid-cols-2 xl:grid-cols-3">
+            {finalizadas.map((r) => (
+              <div key={r.id} className="rounded-2xl bg-white p-4">
+                <p className="font-bold text-mezquite">{r.titulo}</p>
+                <p className="text-sm text-mezquite/60">
+                  Boleto ganador: {r.boleto_ganador ?? "sin registrar"}
+                </p>
+                {r.ganador_nombre && (
+                  <p className="text-sm text-mezquite/60">{r.ganador_nombre}</p>
+                )}
+                <button
+                  onClick={() => borrarRifa(r.id, r.titulo)}
+                  className="mt-3 w-full rounded-xl border border-oxido py-2 text-sm font-bold text-oxido"
+                >
+                  Eliminar rifa del historial
+                </button>
+              </div>
+            ))}
+          </div>
         </section>
       )}
     </main>
