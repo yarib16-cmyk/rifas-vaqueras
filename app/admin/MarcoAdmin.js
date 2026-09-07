@@ -13,6 +13,7 @@ const MENU = [
   { href: "/admin/clientes", nombre: "Clientes", icono: "personas" },
   { href: "/admin/resumen", nombre: "Resumen", icono: "grafica" },
   { href: "/admin/boletos", nombre: "Inspector", icono: "lupa" },
+  { href: "/admin/exportar", nombre: "Exportar", icono: "descarga" },
   { href: "/admin/paginas", nombre: "Paginas", icono: "documento" },
   { href: "/admin/configuracion", nombre: "Ajustes", icono: "engrane" },
 ];
@@ -76,6 +77,14 @@ function Icono({ tipo, className = "h-5 w-5" }) {
       <svg {...props}>
         <circle cx="11" cy="11" r="7" />
         <path d="m20 20-3.5-3.5" />
+      </svg>
+    );
+      if (tipo === "descarga")
+    return (
+      <svg {...props}>
+        <path d="M12 3v12" />
+        <path d="m7 11 5 5 5-5" />
+        <path d="M4 20h16" />
       </svg>
     );
   if (tipo === "documento")
