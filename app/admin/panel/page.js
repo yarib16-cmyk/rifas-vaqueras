@@ -32,8 +32,9 @@ export default function PanelAdmin() {
   const [buscando, setBuscando] = useState(false);
  
   const [metricas, setMetricas] = useState(null);
- const [topRifas, setTopRifas] = useState([]);
+  const [topRifas, setTopRifas] = useState([]);
   const [actividad, setActividad] = useState([]);
+  const [ventasDia, setVentasDia] = useState([]);
 
   useEffect(() => {
     supabase.auth.getSession().then(({ data }) => {
@@ -233,8 +234,35 @@ export default function PanelAdmin() {
       });
     });
 
-    eventos.sort((a, b) => new Date(b.cuando) - new Date(a.cuando));
+       eventos.sort((a, b) => new Date(b.cuando) - new Date(a.cuando));
     setActividad(eventos.slice(0, 8));
+
+    const dias = [];
+    const hoy = new Date();
+    hoy.setHours(0, 0, 0, 0);
+
+    for (let i = 13; i >= 0; i--) {
+      const d = new Date(hoy);
+      d.setDate(d.getDate() - i);
+      dias.push({ fecha: d, monto: 0 });
+    }
+
+    Object.values(porGrupo).forEach((g) => {
+      if (g.estado !== "pagado" || !g.pagadoEn) return;
+
+      const cuando = new Date(g.pagadoEn);
+      cuando.setHours(0, 0, 0, 0);
+
+      const dia = dias.find((x) => x.fecha.getTime() === cuando.getTime());
+      if (!dia) return;
+
+      const preciosRifa = (todosPrecios || []).filter(
+        (p) => p.rifa_id === g.rifaId
+      );
+      dia.monto += calcularTotal(g.cantidad, preciosRifa) || 0;
+    });
+
+    setVentasDia(dias);
   }
 
   async function cargarPendientes(rifaId) {
@@ -692,6 +720,63 @@ export default function PanelAdmin() {
           ))}
         </div>
       </section>
+
+      {ventasDia.length > 0 && (
+        <section className="px-4 pt-6">
+          <div className="rounded-2xl bg-white p-4">
+            <div className="mb-4 flex items-baseline justify-between">
+              <h2 className="text-lg font-bold text-mezquite">
+                Ventas por dia
+              </h2>
+              <span className="text-xs text-mezquite/50">
+                Ultimos 14 dias · $
+                {ventasDia
+                  .reduce((s, d) => s + d.monto, 0)
+                  .toLocaleString("es-MX")}
+              </span>
+            </div>
+
+            <div className="flex h-40 items-end gap-1">
+              {ventasDia.map((d, i) => {
+                const maximo = Math.max(...ventasDia.map((x) => x.monto), 1);
+                const alto = Math.round((d.monto / maximo) * 100);
+                const esHoy = i === ventasDia.length - 1;
+
+                return (
+                  <div
+                    key={i}
+                    className="group relative flex flex-1 flex-col items-center justify-end"
+                  >
+                    {d.monto > 0 && (
+                      <span className="mb-1 hidden text-[10px] font-bold text-cuero lg:block">
+                        ${d.monto >= 1000 ? Math.round(d.monto / 1000) + "k" : d.monto}
+                      </span>
+                    )}
+                    <div
+                      className={`w-full rounded-t transition-all ${
+                        esHoy ? "bg-oro" : "bg-cuero/70"
+                      }`}
+                      style={{ height: `${Math.max(alto, 2)}%` }}
+                      title={`$${d.monto.toLocaleString("es-MX")}`}
+                    />
+                  </div>
+                );
+              })}
+            </div>
+
+            <div className="mt-2 flex gap-1">
+              {ventasDia.map((d, i) => (
+                <span
+                  key={i}
+                  className="flex-1 text-center text-[9px] text-mezquite/40"
+                >
+                  {d.fecha.getDate()}
+                </span>
+              ))}
+            </div>
+          </div>
+        </section>
+      )}
 
       <section className="grid gap-4 px-4 pt-6 lg:grid-cols-2">
         <div className="rounded-2xl bg-white p-4">
