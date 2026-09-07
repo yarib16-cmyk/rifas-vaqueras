@@ -261,13 +261,23 @@ export default async function PaginaRifa({ params }) {
             />
           </div>
 
-          {!rifa.finalizada && (
-            <p className="mt-3 border-t border-pergamino pt-3 text-xs leading-relaxed text-mezquite/70">
-              El sorteo se realiza cuando se pague al menos el{" "}
-              <span className="font-bold text-cuero">{minimo}%</span> de los
-              boletos. Si en la fecha marcada no se alcanza, la fecha se
-              recorre y se anuncia la nueva.
-            </p>
+                  {!rifa.finalizada && (
+            <div className="mt-3 space-y-2 border-t border-pergamino pt-3 text-xs leading-relaxed text-mezquite/70">
+              <p>
+                El sorteo se realiza cuando se pague al menos el{" "}
+                <span className="font-bold text-cuero">{minimo}%</span> de los
+                boletos. Si en la fecha marcada no se alcanza, la fecha se
+                recorre y se anuncia la nueva.
+              </p>
+              <p>
+                Si el numero ganador no fue vendido:{" "}
+                <span className="font-bold text-cuero">
+                  {rifa.regla_no_vendido === "siguiente_premio"
+                    ? "se pasa al siguiente premio del sorteo (segundo lugar, tercero, y asi) hasta dar con un boleto vendido."
+                    : "se realiza un nuevo sorteo en otra fecha, con la misma mecanica, y se anuncia oportunamente."}
+                </span>
+              </p>
+            </div>
           )}
         </div>
       </section>

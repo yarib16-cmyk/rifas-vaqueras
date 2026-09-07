@@ -64,9 +64,12 @@ export default function ModuloGanador() {
       return;
     }
 
-    if (!data.clientes) {
+       if (!data.clientes) {
+      const regla = rifa?.regla_no_vendido || "nueva_fecha";
       setAviso(
-        "BOLETO NO VENDIDO. Segun tus terminos, se debe elegir un nuevo ganador con la misma mecanica en otra fecha. Anuncialo a tus participantes."
+        regla === "siguiente_premio"
+          ? "BOLETO NO VENDIDO. La regla de esta rifa es pasar al siguiente premio del sorteo. Busca el numero del segundo lugar."
+          : "BOLETO NO VENDIDO. La regla de esta rifa es hacer un nuevo sorteo en otra fecha. Anuncia la nueva fecha a tus participantes."
       );
       return;
     }

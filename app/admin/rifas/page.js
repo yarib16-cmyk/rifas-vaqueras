@@ -16,6 +16,7 @@ const VACIA = {
 horas_para_pagar: 24,
   max_boletos_compra: 15,
   porcentaje_minimo: 90,
+  regla_no_vendido: "nueva_fecha",
   opciones_suerte: "1,2,3,4,5",
   foto_url: "",
 };
@@ -142,6 +143,7 @@ function agregarFotosExtra(lista) {
    horas_para_pagar: rifa.horas_para_pagar ?? 24,
   max_boletos_compra: rifa.max_boletos_compra ?? 15,
       porcentaje_minimo: rifa.porcentaje_minimo ?? 90,
+      regla_no_vendido: rifa.regla_no_vendido || "nueva_fecha",
       opciones_suerte: rifa.opciones_suerte || "1,2,3,4,5",
       foto_url: rifa.foto_url || "",
     });
@@ -221,12 +223,24 @@ if (editandoId) {
       const rifaOriginal = rifas.find((r) => r.id === editandoId);
       const minimoOriginal = rifaOriginal?.porcentaje_minimo ?? 90;
 
-      if (
+         if (
         (yaPagados || 0) > 0 &&
         Number(form.porcentaje_minimo) !== minimoOriginal
       ) {
         setAviso(
           `No puedes cambiar el porcentaje minimo: ya hay boletos pagados. Sigue siendo ${minimoOriginal}%.`
+        );
+        return;
+      }
+
+      const reglaOriginal = rifaOriginal?.regla_no_vendido || "nueva_fecha";
+
+      if (
+        (yaPagados || 0) > 0 &&
+        form.regla_no_vendido !== reglaOriginal
+      ) {
+        setAviso(
+          "No puedes cambiar la regla del numero no vendido: ya hay boletos pagados. Es la regla que vieron tus clientes al comprar."
         );
         return;
       }
@@ -289,6 +303,7 @@ let listaExtra = [...urlsExtra];
      horas_para_pagar: Number(form.horas_para_pagar) || 24,
   max_boletos_compra: Number(form.max_boletos_compra) || 15,
       porcentaje_minimo: Number(form.porcentaje_minimo) || 90,
+      regla_no_vendido: form.regla_no_vendido || "nueva_fecha",
    opciones_suerte: ops.join(","),
       fotos_extra: listaExtra.length > 0 ? listaExtra : null,
     };
@@ -606,10 +621,46 @@ let listaExtra = [...urlsExtra];
             onChange={(e) => cambiar("porcentaje_minimo", e.target.value)}
             className="mt-1 w-full rounded-xl border border-cuero/30 px-4 py-3 text-mezquite outline-none focus:border-cuero"
           />
-          <p className="mb-3 mt-1 text-xs text-mezquite/50">
-            El sorteo se hace al llegar a este porcentaje pagado. Tus clientes
-            lo ven en la pagina de la rifa. No se puede cambiar una vez que
-            haya boletos pagados.
+                   <label className="block text-sm font-semibold text-mezquite">
+            Si el numero ganador no fue vendido
+          </label>
+          <div className="mt-2 space-y-2">
+            <button
+              onClick={() => cambiar("regla_no_vendido", "nueva_fecha")}
+              className={`w-full rounded-xl border-2 p-3 text-left transition active:scale-95 ${
+                form.regla_no_vendido === "nueva_fecha"
+                  ? "border-cuero bg-cuero/10"
+                  : "border-cuero/25"
+              }`}
+            >
+              <span className="block text-sm font-bold text-mezquite">
+                Nuevo sorteo en otra fecha
+              </span>
+              <span className="mt-1 block text-xs text-mezquite/60">
+                Se anuncia una nueva fecha y se repite con la misma mecanica.
+              </span>
+            </button>
+
+            <button
+              onClick={() => cambiar("regla_no_vendido", "siguiente_premio")}
+              className={`w-full rounded-xl border-2 p-3 text-left transition active:scale-95 ${
+                form.regla_no_vendido === "siguiente_premio"
+                  ? "border-cuero bg-cuero/10"
+                  : "border-cuero/25"
+              }`}
+            >
+              <span className="block text-sm font-bold text-mezquite">
+                Pasar al siguiente premio
+              </span>
+              <span className="mt-1 block text-xs text-mezquite/60">
+                Se usa el segundo lugar, luego el tercero, hasta dar con un
+                boleto vendido.
+              </span>
+            </button>
+          </div>
+          <p className="mb-3 mt-2 text-xs text-mezquite/50">
+            Tus clientes ven esta regla en la pagina de la rifa. No se puede
+            cambiar una vez que haya boletos pagados.
           </p>
           <label className="mb-4 flex items-center gap-2">
             <input
