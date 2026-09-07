@@ -6,6 +6,17 @@ import Link from "next/link";
 import { supabase } from "@/lib/supabase";
 import { calcularTotal } from "@/lib/precios";
 
+function hace(iso) {
+  if (!iso) return "";
+  const min = Math.round((Date.now() - new Date(iso).getTime()) / 60000);
+  if (min < 1) return "ahora";
+  if (min < 60) return `hace ${min} min`;
+  const hrs = Math.round(min / 60);
+  if (hrs < 24) return `hace ${hrs} h`;
+  const dias = Math.round(hrs / 24);
+  if (dias < 30) return `hace ${dias} d`;
+  return new Date(iso).toLocaleDateString("es-MX");
+}
 export default function PanelAdmin() {
   const router = useRouter();
   const [autorizado, setAutorizado] = useState(false);
@@ -19,8 +30,10 @@ export default function PanelAdmin() {
   const [resultado, setResultado] = useState(null);
   const [avisoBusca, setAvisoBusca] = useState("");
   const [buscando, setBuscando] = useState(false);
-
+ 
   const [metricas, setMetricas] = useState(null);
+ const [topRifas, setTopRifas] = useState([]);
+  const [actividad, setActividad] = useState([]);
 
   useEffect(() => {
     supabase.auth.getSession().then(({ data }) => {
@@ -30,6 +43,7 @@ export default function PanelAdmin() {
         setAutorizado(true);
         cargarRifas();
         cargarMetricas();
+        cargarTablas();
       }
     });
   }, [router]);
@@ -107,6 +121,120 @@ export default function PanelAdmin() {
       .select("id", { count: "exact", head: true });
 
     setMetricas({ cobrado, pagados, porRevisar, clientes: clientes || 0 });
+  }
+
+    async function cargarTablas() {
+    const { data: todasRifas } = await supabase
+      .from("rifas")
+      .select("id, titulo, folio, finalizada")
+      .order("creada_en", { ascending: false });
+
+    const ids = (todasRifas || []).map((r) => r.id);
+
+    if (ids.length === 0) {
+      setTopRifas([]);
+      setActividad([]);
+      return;
+    }
+
+    const { data: bols } = await supabase
+      .from("boletos")
+      .select(
+        "estado, grupo_compra, folio_compra, rifa_id, apartado_en, pagado_en"
+      )
+      .in("rifa_id", ids)
+      .not("grupo_compra", "is", null);
+
+    const { data: todosPrecios } = await supabase
+      .from("precios_volumen")
+      .select("rifa_id, cantidad, precio_total")
+      .in("rifa_id", ids);
+
+    const porRifa = {};
+    const porGrupo = {};
+
+    (bols || []).forEach((b) => {
+      if (!porRifa[b.rifa_id]) {
+        porRifa[b.rifa_id] = { pagados: 0, ventas: 0 };
+      }
+      if (b.estado === "pagado") porRifa[b.rifa_id].pagados++;
+
+      if (!porGrupo[b.grupo_compra]) {
+        porGrupo[b.grupo_compra] = {
+          estado: b.estado,
+          rifaId: b.rifa_id,
+          folio: b.folio_compra,
+          apartadoEn: b.apartado_en,
+          pagadoEn: b.pagado_en,
+          cantidad: 0,
+        };
+      }
+      porGrupo[b.grupo_compra].cantidad++;
+    });
+
+    Object.values(porGrupo).forEach((g) => {
+      if (g.estado !== "pagado") return;
+      const preciosRifa = (todosPrecios || []).filter(
+        (p) => p.rifa_id === g.rifaId
+      );
+      porRifa[g.rifaId].ventas += calcularTotal(g.cantidad, preciosRifa) || 0;
+    });
+
+    const top = (todasRifas || [])
+      .map((r) => ({
+        titulo: r.titulo,
+        folio: r.folio,
+        finalizada: r.finalizada,
+        pagados: porRifa[r.id]?.pagados || 0,
+        ventas: porRifa[r.id]?.ventas || 0,
+      }))
+      .filter((r) => r.pagados > 0)
+      .sort((a, b) => b.ventas - a.ventas)
+      .slice(0, 5);
+
+    setTopRifas(top);
+
+    const eventos = [];
+    const nombreRifa = {};
+    (todasRifas || []).forEach((r) => (nombreRifa[r.id] = r.titulo));
+
+    Object.values(porGrupo).forEach((g) => {
+      if (g.apartadoEn) {
+        eventos.push({
+          tipo: "apartado",
+          cuando: g.apartadoEn,
+          folio: g.folio,
+          rifa: nombreRifa[g.rifaId],
+          cantidad: g.cantidad,
+        });
+      }
+      if (g.pagadoEn) {
+        eventos.push({
+          tipo: "pagado",
+          cuando: g.pagadoEn,
+          folio: g.folio,
+          rifa: nombreRifa[g.rifaId],
+          cantidad: g.cantidad,
+        });
+      }
+    });
+
+    const { data: ultimosClientes } = await supabase
+      .from("clientes")
+      .select("nombre, apellidos, creado_en")
+      .order("creado_en", { ascending: false })
+      .limit(5);
+
+    (ultimosClientes || []).forEach((c) => {
+      eventos.push({
+        tipo: "cliente",
+        cuando: c.creado_en,
+        nombre: `${c.nombre} ${c.apellidos}`,
+      });
+    });
+
+    eventos.sort((a, b) => new Date(b.cuando) - new Date(a.cuando));
+    setActividad(eventos.slice(0, 8));
   }
 
   async function cargarPendientes(rifaId) {
@@ -223,9 +351,10 @@ export default function PanelAdmin() {
       .update({ estado: "pagado", pagado_en: new Date().toISOString() })
       .eq("grupo_compra", grupoId);
 
-    setProcesando(null);
+        setProcesando(null);
     cargarPendientes(rifaActiva);
     cargarMetricas();
+    cargarTablas();
     if (resultado && resultado.id === grupoId) buscarFolio();
   }
 
@@ -557,10 +686,96 @@ export default function PanelAdmin() {
           </p>
         )}
 
-        <div className="grid gap-3 lg:grid-cols-2 xl:grid-cols-3">
+               <div className="grid gap-3 lg:grid-cols-2 xl:grid-cols-3">
           {pendientes.map((p) => (
             <TarjetaCompra key={p.id} p={p} />
           ))}
+        </div>
+      </section>
+
+      <section className="grid gap-4 px-4 pt-6 lg:grid-cols-2">
+        <div className="rounded-2xl bg-white p-4">
+          <h2 className="mb-3 text-lg font-bold text-mezquite">Top rifas</h2>
+
+          {topRifas.length === 0 ? (
+            <p className="text-sm text-mezquite/50">
+              Todavia no hay ventas registradas.
+            </p>
+          ) : (
+            <table className="w-full text-sm">
+              <thead>
+                <tr className="border-b border-pergamino text-left text-xs uppercase tracking-wide text-mezquite/50">
+                  <th className="pb-2 font-semibold">Rifa</th>
+                  <th className="pb-2 text-right font-semibold">Boletos</th>
+                  <th className="pb-2 text-right font-semibold">Ventas</th>
+                </tr>
+              </thead>
+              <tbody>
+                {topRifas.map((r, i) => (
+                  <tr key={i} className="border-b border-pergamino/50">
+                    <td className="py-2 pr-2">
+                      <span className="font-semibold text-mezquite">
+                        {r.folio
+                          ? `No. ${String(r.folio).padStart(3, "0")} · `
+                          : ""}
+                        {r.titulo}
+                      </span>
+                      {r.finalizada && (
+                        <span className="ml-1 text-xs text-mezquite/40">
+                          (sorteada)
+                        </span>
+                      )}
+                    </td>
+                    <td className="py-2 text-right text-mezquite/70">
+                      {r.pagados}
+                    </td>
+                    <td className="py-2 text-right font-bold text-cuero">
+                      ${r.ventas.toLocaleString("es-MX")}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+        </div>
+
+        <div className="rounded-2xl bg-white p-4">
+          <h2 className="mb-3 text-lg font-bold text-mezquite">
+            Actividad reciente
+          </h2>
+
+          {actividad.length === 0 ? (
+            <p className="text-sm text-mezquite/50">
+              Todavia no hay movimientos.
+            </p>
+          ) : (
+            <div className="space-y-3">
+              {actividad.map((a, i) => (
+                <div
+                  key={i}
+                  className="flex items-start justify-between gap-3 border-b border-pergamino/50 pb-2 last:border-0"
+                >
+                  <div className="min-w-0">
+                    <p className="text-sm font-semibold text-mezquite">
+                      {a.tipo === "pagado" && "Pago confirmado"}
+                      {a.tipo === "apartado" && "Boletos apartados"}
+                      {a.tipo === "cliente" && "Cliente registrado"}
+                    </p>
+                    <p className="truncate text-xs text-mezquite/60">
+                      {a.tipo === "cliente"
+                        ? a.nombre
+                        : `${a.folio ? "Folio " + a.folio + " · " : ""}${
+                            a.cantidad
+                          } ${a.cantidad === 1 ? "boleto" : "boletos"}`}
+                    </p>
+                  </div>
+                  <span className="shrink-0 text-xs text-mezquite/40">
+                    {hace(a.cuando)}
+                  </span>
+                </div>
+              ))}
+            </div>
+          )}
         </div>
       </section>
     </main>
