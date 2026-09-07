@@ -10,6 +10,7 @@ const MENU = [
   { href: "/admin/rifas", nombre: "Rifas", icono: "boleto" },
   { href: "/admin/cierre", nombre: "Cierre", icono: "candado" },
   { href: "/admin/ganador", nombre: "Ganador", icono: "trofeo" },
+  { href: "/admin/clientes", nombre: "Clientes", icono: "personas" },
   { href: "/admin/resumen", nombre: "Resumen", icono: "grafica" },
   { href: "/admin/boletos", nombre: "Inspector", icono: "lupa" },
   { href: "/admin/paginas", nombre: "Paginas", icono: "documento" },
@@ -54,6 +55,14 @@ function Icono({ tipo, className = "h-5 w-5" }) {
         <path d="M7 4h10v6a5 5 0 0 1-10 0z" />
         <path d="M7 6H4v2a3 3 0 0 0 3 3M17 6h3v2a3 3 0 0 1-3 3" />
         <path d="M10 20h4M12 15v5" />
+      </svg>
+    );
+      if (tipo === "personas")
+    return (
+      <svg {...props}>
+        <circle cx="9" cy="8" r="3.5" />
+        <path d="M2.5 20a6.5 6.5 0 0 1 13 0" />
+        <path d="M16 5.5a3.5 3.5 0 0 1 0 7M17.5 14.5A6.5 6.5 0 0 1 21.5 20" />
       </svg>
     );
   if (tipo === "grafica")
