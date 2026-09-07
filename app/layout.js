@@ -53,7 +53,7 @@ export default function RootLayout({ children }) {
       <body
         className={`${rye.variable} ${inter.variable} bg-mezquite/20 font-sans`}
       >
-        <div className="mx-auto flex min-h-screen max-w-md flex-col bg-pergamino shadow-2xl">
+         <div className="mx-auto flex min-h-screen max-w-md flex-col bg-pergamino shadow-2xl md:[&:has(.marco-admin)]:max-w-none">
           <div className="flex-1">{children}</div>
           <PieCondicional>
             <PieSitio />

@@ -156,16 +156,11 @@ export default function ModuloGanador() {
 
   return (
     <main className="min-h-screen pb-12">
-      <header className="bg-mezquite px-4 py-4">
-        <h1
-          className="text-xl text-oro"
-          style={{ fontFamily: "var(--font-rye)" }}
-        >
-          MODULO DEL GANADOR
-        </h1>
-        <Link href="/admin/panel" className="mt-1 block text-xs text-pergamino/60">
-          Volver al panel
-        </Link>
+    <header className="px-4 pt-5">
+    <h1 className="text-2xl font-bold text-mezquite">Ganador</h1>
+    <p className="mt-1 text-sm text-mezquite/60">
+          Registra el resultado y finaliza la rifa
+        </p>
       </header>
 
       {enTransmision && (

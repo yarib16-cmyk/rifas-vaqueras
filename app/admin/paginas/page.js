@@ -122,16 +122,11 @@ export default function AdminPaginas() {
 
   return (
     <main className="min-h-screen pb-12">
-      <header className="bg-mezquite px-4 py-4">
-        <Link href="/admin/panel" className="text-sm text-pergamino/70">
-          Volver al panel
-        </Link>
-        <h1
-          className="mt-1 text-xl text-oro"
-          style={{ fontFamily: "var(--font-rye)" }}
-        >
-          PAGINAS DEL SITIO
-        </h1>
+    <header className="px-4 pt-5">
+    <h1 className="text-2xl font-bold text-mezquite">Paginas del sitio</h1>
+    <p className="mt-1 text-sm text-mezquite/60">
+          FAQ, contacto, terminos y privacidad
+        </p>
       </header>
 
       <section className="px-4 pt-4">

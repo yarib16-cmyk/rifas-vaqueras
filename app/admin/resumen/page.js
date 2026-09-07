@@ -110,23 +110,12 @@ export default function ResumenVentas() {
 
   return (
     <main className="min-h-screen pb-12">
-      <header className="bg-mezquite px-4 py-4">
-        <div className="flex items-center justify-between">
-          <h1
-            className="text-xl text-oro"
-            style={{ fontFamily: "var(--font-rye)" }}
-          >
-            RESUMEN DE VENTAS
-          </h1>
-          <Link
-            href="/admin/panel"
-            className="rounded-lg border border-pergamino/40 px-3 py-1 text-xs text-pergamino"
-          >
-            Volver
-          </Link>
-        </div>
+    <header className="px-4 pt-5">
+    <h1 className="text-2xl font-bold text-mezquite">Resumen de ventas</h1>
+    <p className="mt-1 text-sm text-mezquite/60">
+          Cuanto llevas cobrado y cuanto falta
+        </p>
       </header>
-
       <section className="px-4 pt-4">
         {cargando && (
           <p className="rounded-xl bg-white p-4 text-sm text-mezquite/60">

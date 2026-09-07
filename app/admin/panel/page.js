@@ -456,50 +456,11 @@ async function confirmar(grupoId) {
 
   return (
     <main className="min-h-screen pb-12">
-      <header className="bg-mezquite px-4 py-4">
-        <div className="flex items-center justify-between">
-          <h1
-            className="text-xl text-oro"
-            style={{ fontFamily: "var(--font-rye)" }}
-          >
-            PANEL ADMIN
-          </h1>
-          <button
-            onClick={salir}
-            className="rounded-lg border border-pergamino/40 px-3 py-1 text-xs text-pergamino"
-          >
-            Salir
-          </button>
-        </div>
-        <div className="mt-2 flex flex-wrap gap-3">
-          <Link href="/admin/resumen" className="text-xs text-oro underline">
-            Resumen
-          </Link>
-          <Link href="/admin/rifas" className="text-xs text-oro underline">
-            Gestionar rifas
-          </Link>
-          <Link href="/admin/cierre" className="text-xs text-oro underline">
-            Cierre de ventas
-          </Link>
-          <Link href="/admin/ganador" className="text-xs text-oro underline">
-            Ganador
-          </Link>
-          <Link href="/admin/boletos" className="text-xs text-oro underline">
-            Inspector
-          </Link>
-          <Link
-            href="/admin/configuracion"
-            className="text-xs text-oro underline"
-          >
-            Configuracion
-          </Link>
-          <Link href="/admin/paginas" className="text-xs text-oro underline">
-            Paginas
-          </Link>
-          <Link href="/" className="text-xs text-pergamino/60">
-            Ver sitio
-          </Link>
-        </div>
+    <header className="px-4 pt-5">
+    <h1 className="text-2xl font-bold text-mezquite">Inicio</h1>
+    <p className="mt-1 text-sm text-mezquite/60">
+          Pagos pendientes y busqueda de clientes
+        </p>
       </header>
 
       <section className="px-4 pt-4">

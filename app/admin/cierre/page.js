@@ -138,21 +138,11 @@ async function guardarMinimo(rifa) {
 
   return (
     <main className="min-h-screen pb-12">
-      <header className="bg-mezquite px-4 py-4">
-        <div className="flex items-center justify-between">
-          <h1
-            className="text-xl text-oro"
-            style={{ fontFamily: "var(--font-rye)" }}
-          >
-            CIERRE DE VENTAS
-          </h1>
-          <Link
-            href="/admin/panel"
-            className="rounded-lg border border-pergamino/40 px-3 py-1 text-xs text-pergamino"
-          >
-            Volver
-          </Link>
-        </div>
+    <header className="px-4 pt-5">
+    <h1 className="text-2xl font-bold text-mezquite">Cierre de ventas</h1>
+    <p className="mt-1 text-sm text-mezquite/60">
+          Avance, cierre y transmision en vivo
+        </p>
       </header>
 
       <section className="px-4 pt-4">
